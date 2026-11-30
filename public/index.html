@@ -21,6 +21,19 @@
     <div class="home-ind" aria-hidden="true"></div>
     <noscript><p style="padding:80px 24px;font-size:20px">Bolo needs JavaScript turned on.</p></noscript>
   </main>
+  <script>
+    // On a laptop, shrink the phone frame so the whole phone fits the window. Real phones stay full screen.
+    (function () {
+      var phone = document.getElementById("phone");
+      function fit() {
+        if (window.innerWidth <= 500) { phone.style.transform = ""; return; }
+        var s = Math.min(1, (window.innerHeight - 40) / 876, (window.innerWidth - 40) / 417);
+        phone.style.transform = s < 1 ? "scale(" + s + ")" : "";
+      }
+      window.addEventListener("resize", fit);
+      fit();
+    })();
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
