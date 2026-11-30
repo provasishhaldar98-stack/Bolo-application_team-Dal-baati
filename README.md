@@ -23,26 +23,81 @@ First-time patients and the family member holding the phone. Elderly people. Peo
 
 ## What Bolo does
 
-1. **Pick your language.** Hindi, English, Bengali, Tamil, Telugu or Marathi.
-2. **Say why you came, in your own words.** For example: *"Mujhe heart ke doctor ko dikhana hai"*, *"bukhar hai"*, or just *"I need to see a doctor"* (that goes to the General doctor).
-3. **Bolo reads it back.** "Heart doctor?" Tap Yes, or say it again.
-4. **You get a plan.** Registration, then Heart doctor (Room 14), then Medicines.
-5. **Walk, one spoken step at a time.** "Go to the lift, turn right." Tap *I see it* for the next step.
-6. **After the doctor, tell Bolo where the doctor sent you.** Hold the mic and speak, for example *"Khoon ki jaanch aur dawai."* Or tap *Add prescription photo*. Bolo reads it, says the tests and medicines back, and asks you to check them with the pharmacist. Without an AI key this is a clearly labelled demo read.
-7. **The plan updates.** The blood test at Counter 3 is added (report at 2 PM). Bolo walks you there ("Turn right, go to Counter 3"), then tells you when you have reached.
-8. **Medicine check, then the walk to the pharmacy.** See what is in stock and at which counter, and what you must buy outside. Say *"le chalo"* and Bolo guides you there ("Turn left, go to Counter 4"), then tells you when you have reached.
-9. **All done.** A reminder to bring the report back, and *Send plan to family*.
+Bolo turns a hospital visit into a short, spoken list of steps. It tells you one step at a time, waits until you say you are there, and then tells you the next one. You do not need to read signs, type, or know how the hospital works.
 
-**Fully hands-free.** After the first tap on your language, you never have to touch the screen. After Bolo speaks, it keeps listening. Say *"pahunch gaya"*, *"I have reached"*, *"ho gaya"*, *"haan"* or *"chalo"* to move to the next step. Say *"aage kya?"* for the next direction, *"phir se"* to hear a step again, or *"peeche"* to go back. Every screen shows a small *Say "…"* line, so people know what to say. On the home screen and after the doctor, just say where you need to go. Hold the phone to your ear in a noisy corridor; earphones work best.
+Below is a full visit, the way a patient uses it. The example is a heart patient, Hindi speaker.
 
-**Wheelchair-friendly routes.** Tap the *Wheelchair* button on the home screen. Every route then uses ramps and lifts, never stairs or steps, and shows a *Step-free route* badge.
+### The visit, step by step
 
-**When voice fails.** If Bolo can't hear you twice, it shows big picture tiles you can tap. If two places sound alike, it asks *"Which one?"* with two big cards.
+**1. Pick your language (the only tap).**
+Six big tiles: Hindi, Bengali, Tamil, Telugu, Marathi, English. Tap one and Bolo says hello in that language.
+*Why:* browsers allow the microphone only after one tap, so we made that tap useful. Tiles show each language in its own script, so people find theirs without reading English.
 
-**Staff notices.** Open `http://localhost:8080/#staff` in a second tab and add *"Pharmacy counter 2 closed, use counter 4"*. The patient tab moves the medicines to counter 4 right away.
+**2. Say why you came, in your own words.**
+Bolo asks *"बोलिए, कहाँ जाना है?"* and starts listening by itself. You can say *"मुझे दिल के डॉक्टर को दिखाना है"*, *"heart ke doctor"*, *"bukhar hai"*, *"haddi wala doctor"*, or just *"I need to see a doctor"*.
+*Why:* people describe a problem, not a department. Bolo understands body parts, illnesses, local names and mixed Hindi-English. If nothing specific is said, it starts with the General doctor, because that is where an OPD visit usually begins.
 
-**Change language.** Long-press the *You are at* hospital card on the home screen.
+**3. Bolo reads it back: "Heart doctor?"**
+Say *"हाँ"* to go on, or *"नहीं"* to say it again.
+*Why:* a wrong place costs a patient an hour in the wrong queue. Bolo never acts on what it heard without checking first.
 
+**4. You get the plan for today.**
+"3 stops for today": Registration, Heart doctor (Room 14, Floor 2), Medicines. Say *"आगे क्या?"* to start.
+*Why:* people are not only lost in the building, they are lost in the process. Seeing the whole visit up front answers *"what happens after this?"* before it is asked.
+
+**5. Walk to Registration.**
+One instruction per screen, with a picture: *"Go to the lift, turn right."* When you are there, say *"पहुँच गया"*.
+*Why:* one short step is easy to remember while walking in a crowd. Each walk screen shows a landmark and a turn, not a map, because many people cannot read maps.
+
+**6. "You're here": Registration counter.**
+Bolo confirms you arrived and tells you what to do: *"Get your slip here."* Say *"हो गया"* when done.
+*Why:* arriving is not the end of a step. The patient also needs to know what to do at the counter.
+
+**7. Walk to the doctor: "Take the lift to floor 2."** Say *"पहुँच गया"*.
+**8. "You're here": Room 14, Floor 2.** *"Wait for your name."* Say *"हो गया"* after the doctor.
+
+**9. "What did the doctor say? Where do you need to go next?"**
+Say it, for example *"खून की जाँच और दवाई"*. Or tap *Add prescription photo*. Bolo reads the prescription and shows each test and medicine, with its counter, and asks *"Is this right?"*.
+*Why:* the next steps come from the doctor, not from Bolo. We ask the specific question "where do you need to go next?", so the patient answers with a place, not the whole conversation. Medicine names are read back so the patient or pharmacist can catch a mistake.
+
+**10. The plan updates: "New step added."**
+Blood test, Counter 3, is added before Medicines.
+*Why:* the visit changes after the doctor. Bolo updates the list instead of the patient keeping it in their head.
+
+**11. Walk to the blood test: "Turn right, go to Counter 3."** Bolo adds the landmark: *"Walk to the canteen and turn right."* Say *"पहुँच गया"*.
+**12. "You're here": Blood test, Counter 3.** *"Report at 2 PM. I will remind you."* Say *"हो गया"*.
+
+**13. Medicine check.**
+Before you walk, Bolo checks the hospital pharmacy: *"Available, in stock today. Collect it at Counter 4."* Medicines that are not in stock are named, so you know to buy them outside.
+*Why:* patients often learn a medicine is out of stock only after standing in the queue. Checking first saves that wait.
+
+**14. Walk to the pharmacy: "Turn left, go to Counter 4."** Say *"le chalo"*, then *"पहुँच गया"*.
+**15. "You're here": Medicines, Counter 4.** *"Show your slip, and check the medicine names with the pharmacist."* Say *"हो गया"*.
+
+**16. All done. Get well soon.**
+Say *"family ko bhejo"* to share the plan with a family member, or *"फिर से शुरू"* to start again.
+
+### How you talk to Bolo
+
+- **No tapping after the language.** After Bolo speaks, it keeps listening. Every step moves on by voice.
+- **Every screen shows what to say.** A small line like *Say "पहुँच गया" or "आगे क्या?"* sits above the buttons, in your language. *Why:* people should never have to guess the right words.
+- **A few words work everywhere:** *"आगे क्या?"* (what next / repeat the direction), *"पहुँच गया"* (I have reached), *"हो गया"* (done), *"हाँ"* / *"नहीं"*, *"फिर से"* (say it again), *"पीछे"* (go back). English works too: *"what's next"*, *"I have reached"*, *"done"*.
+- **Every spoken line is also written** next to the Bolo mascot. *Why:* for people who cannot hear well, and for loud corridors.
+- **Hold the phone to your ear in a crowd.** Bolo still hears you. Earphones work best.
+- **Buttons are still there.** Every voice step also has a big button, for anyone who prefers to tap.
+
+### When things go wrong
+
+- **Bolo could not hear you twice:** it says *"Too noisy. Hold phone to ear."* and shows four big picture tiles: Registration, Doctor, Blood test, Medicines. Say or tap one. *Why:* a patient must never get stuck because of noise.
+- **Two places sound alike:** for example *"pair mein sujan"* could be bone or skin. Bolo asks *"Which one?"* with two big picture cards. *Why:* asking is safer than guessing.
+
+### Made for everyone
+
+- **Wheelchair users:** tap *Wheelchair* on the home screen. Every route then uses ramps and lifts, never stairs, and shows a *Step-free route* badge: *"Ramp to the lift, turn right."*
+- **Family:** tap *Family* on the home screen, and the plan gets a *Send plan to family* button, so the person helping can follow the same steps on their own phone.
+- **Six languages,** including mixed Hindi-English speech. Bolo replies in the language you mostly spoke. To change language, long-press the *You are at* card on the home screen.
+- **Hospital staff** can update Bolo by voice when something changes, for example *"Pharmacy counter 2 closed, use counter 4"*. Open `http://localhost:8080/#staff` in a second tab to try it. Patients are sent to the new counter right away.
+- **Big text, big buttons, one action per screen,** and high contrast colours, for older people and low vision.
 
 ## How to run it (judges)
 
