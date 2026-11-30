@@ -88,7 +88,7 @@ function back() {
 function render(isBack) {
   const { name, params } = history[history.length - 1];
   const screen = SCREENS[name](params);
-  const el = frame(screen, isBack);
+  const el = frame(screen, isBack, name);
   root.querySelector(".screen")?.remove();
   root.append(el);
   if (name !== "listening") stopListening();
@@ -139,7 +139,10 @@ const W = {
   no: ["no", "nahi", "nahin", "nai", "galat", "wrong", "नहीं", "नही", "गलत", "না", "இல்லை", "కాదు", "లేదు", "नाही", "चूक"],
   again: ["again", "repeat", "say again", "once more", "phir se", "fir se", "dobara", "dubara", "samjha nahi", "फिर से", "दोबारा", "दुबारा", "आবার", "আবার", "மீண்டும்", "మళ్ళీ", "पुन्हा"],
   back: ["back", "go back", "peeche", "piche", "pichhe", "wapas", "vapas", "पीछे", "वापस", "পেছনে", "பின்னால்", "వెనక్కి", "मागे"],
-  yes: ["yes", "yeah", "yep", "ok", "okay", "haan", "han", "haa", "ji", "haanji", "sahi", "theek", "thik", "correct", "right", "sure",
+  next: ["aage kya", "aage kia", "age kya", "ab kya", "what next", "what's next", "whats next", "what now", "next step", "aage kahan",
+    "आगे क्या", "अब क्या", "आगे कहाँ", "আরপর কী", "এরপর কী", "এবার কী", "அடுத்து என்ன", "తర్వాత ఏంటి", "తర్వాత ఏమిటి", "पुढे काय"],
+  yes: ["le chalo", "ले चलो", "নিয়ে চলো", "கூட்டிச் செல்", "తీసుకెళ్ళు", "घेऊन चला", "पोहोचलो", "पोहोचले", "পৌঁছে গেছি",
+    "yes", "yeah", "yep", "ok", "okay", "haan", "han", "haa", "ji", "haanji", "sahi", "theek", "thik", "correct", "right", "sure",
     "reached", "reach", "i am here", "i'm here", "here", "pahunch", "pahuch", "puhunch", "aa gaya", "aa gayi", "aa gaye", "aagaya",
     "dikh gaya", "dikh gayi", "dikh raha", "see it", "i see", "found", "done", "finished", "ho gaya", "hogaya", "ho gayi", "mil gaya",
     "next", "aage", "chalo", "let's go", "lets go", "go", "start", "take me", "le chalo", "got it",
@@ -201,10 +204,15 @@ function voiceCommand(name, params, alternatives, el) {
   if (byLabel) return fire(byLabel);
   if (name === "alldone") {
     if (said(text, ["family", "send", "bhejo", "share", "परिवार", "भेजो", "भेजें"])) return fire(primary);
-    if (said(text, W.again) || said(text, ["start", "new", "naya", "नया", "शुरू"])) return fire(secondary);
+    if (said(text, W.again) || said(text, ["start", "new", "naya", "नया", "शुरू", "শুরু", "தொடங்கு", "మొదలు", "सुरू"])) return fire(secondary);
     return false;
   }
   if (said(text, W.back)) { back(); return true; }
+  // "Aage kya?" = tell me the next direction. While walking, that means repeat the direction.
+  if (said(text, W.next)) {
+    if (name === "walk") { render(false); return true; }
+    return fire(primary);
+  }
   if (said(text, W.no) || said(text, W.again)) {
     if (secondary) return fire(secondary);
     render(false); return true;          // say this step again
@@ -216,7 +224,23 @@ function voiceCommand(name, params, alternatives, el) {
 // Shared frame: header (back + title or journey), body, footer.
 // Screens put CAP where the caption sits.
 const CAP = Symbol("caption");
-function frame(s, isBack) {
+// What to say on each screen (shown as a small "Say …" line above the buttons or mic).
+const CUES = {
+  home: ["q_where"], confirm: ["q_yes", "q_no"], plan: ["q_next"], walk: ["q_reached", "q_next"],
+  arrived: ["q_done", "q_next"], rx: ["q_doctor"], rxcheck: ["q_yes"], medcheck: ["q_buy", "q_next"],
+  alldone: ["q_new"], tiles: ["q_place"],
+};
+function withCue(s, name) {
+  const bottom = (s.bottom || []).map((c) => (c === CAP ? cap : c)).filter(Boolean);
+  if (!CUES[name] || !canListen) return bottom;
+  const cue = sayCue(CUES[name]);
+  const label = s.dock && s.dock.querySelector(".label");
+  if (label) { label.replaceChildren(cue); label.classList.add("cue"); return bottom; }   // mic screens: the cue sits under the mic
+  const i = bottom.findIndex((el) => el.classList && ["btn", "tiles", "pair"].some((c) => el.classList.contains(c)));
+  if (i < 0) bottom.push(cue); else bottom.splice(i, 0, cue);
+  return bottom;
+}
+function frame(s, isBack, name) {
   const backBtn = h("button", { class: "back", "aria-label": "Back", onclick: back, html: ICON.back });
   const header = s.header === false ? null : h("div", { class: "header" },
     s.noBack ? null : backBtn,
@@ -225,7 +249,7 @@ function frame(s, isBack) {
   cap = caption();
   const body = (s.content || []).map((c) => (c === CAP ? cap : c));
   const el = h("section", { class: `screen bg-${s.bg || "peri"} ${s.cls || ""} ${isBack ? "back-anim" : ""}` },
-    header, ...body, h("div", { class: "flex" }), ...(s.bottom || []).map((c) => (c === CAP ? cap : c)), s.dock || null);
+    header, ...body, h("div", { class: "flex" }), ...withCue(s, name), s.dock || null);
   if (s.dock) el.classList.add("has-dock");
 
   // Swipe from the left edge to go back.
@@ -233,6 +257,13 @@ function frame(s, isBack) {
   el.addEventListener("touchstart", (e) => { const x = e.touches[0].clientX - el.getBoundingClientRect().left; sx = x < 28 ? e.touches[0].clientX : null; }, { passive: true });
   el.addEventListener("touchend", (e) => { if (sx != null && e.changedTouches[0].clientX - sx > 70) back(); sx = null; });
   return el;
+}
+
+// Voice cue: tells people what they can say on this screen, in their language.
+function sayCue(keys) {
+  const parts = [];
+  keys.forEach((k, i) => { if (i) parts.push(" or "); parts.push(h("b", { lang: state.lang }, "“" + t(k, {}, state.lang) + "”")); });
+  return h("p", { class: "say-cue" }, h("span", { class: "say-mic", "aria-hidden": "true", html: ICON.mic }), "Say ", ...parts);
 }
 
 function longPress(el, ms, fn) {
@@ -289,6 +320,11 @@ function walkCopy() {
     return wc
       ? { a: "Ramp to the lift,", b: "turn right", key: "c_walk_ramp", params: {}, art: A.liftArt(true, "right"), ok: "I see it" }
       : { a: "Go to the lift,", b: "turn right", key: "c_walk_lift", params: {}, art: A.liftArt(false, "right"), ok: "I see it" };
+  }
+  if (p.kind === "pharmacy") {
+    const n = pharmacyCounter();
+    return { a: `Turn ${p.side},`, b: `go to Counter ${n}`, key: "c_walk_pharm",
+      params: { n, side: (lang) => t("side." + p.side, {}, lang) }, art: A.walkArt(p.side, wc), ok: "Reached" };
   }
   if (p.floor > 0) {
     const n = p.floor;
@@ -581,6 +617,11 @@ const SCREENS = {
       details = [p.floor > 0 ? tag("Floor " + p.floor) : null, tag("Wait for your name")];
       key = "c_arr_doc"; params = { room: (lang) => labelIn(s.id, lang) };
       action = button("Done with doctor", "check", "dark", () => { markCurrentDone(); go("rx"); });
+    } else if (p.kind === "pharmacy") {
+      tone = "peri"; bg = "peri"; picture = A.medicineArt(); title = ["Medicines,", labelEn(s.id)];
+      details = [tag("Show your slip"), tag("Check names with pharmacist")];
+      key = "c_arr_pharm"; params = { n: pharmacyCounter() };
+      action = button("Done", "check", "dark", () => { markCurrentDone(); nextStop(); });
     } else {
       tone = "pink"; bg = "pink"; picture = A.testTubeArt(); title = [nameEn(s.id) + ",", labelEn(s.id)];
       details = [tag("🔔 Report at " + H.reportTime)];
@@ -704,7 +745,7 @@ const SCREENS = {
         h("div", { style: "height:10px" }),
         CAP,
       ],
-      bottom: [button("Take me there", "arrow", "dark", () => { markCurrentDone(); go("alldone"); })],
+      bottom: [button("Take me there", "arrow", "dark", () => go("walk"))],
       onEnter() {
         const m = state.meds;
         if (m && m.outside.length) say("c_med_out", { n: counter, b: m.outside.map((x) => x.name).join(", ") });
