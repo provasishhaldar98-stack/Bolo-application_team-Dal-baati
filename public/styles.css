@@ -209,7 +209,7 @@ svg { display: block; }
   position: absolute; top: 112px; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 3px;
   border: none; background: none; cursor: pointer; padding: 0; z-index: 2; color: var(--ink);
 }
-.dock .side.l { left: 34px; } .dock .side.r { left: 295px; }
+.dock .side.l { left: calc(50% - 162.5px); } .dock .side.r { left: calc(50% + 98.5px); }  /* same gap to the mic at every phone width */
 .dock .side .disc { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; outline: 3px solid transparent; outline-offset: 3px; }
 .dock .side .disc svg { width: 64px; height: 64px; }
 .dock .side.blue .disc { background: var(--blue); }
@@ -361,3 +361,9 @@ svg { display: block; }
 .say-mic svg { width: 14px; height: 14px; }
 .dock .label.cue { top: 214px; padding: 0 20px; }
 .dock .label.cue .say-cue { margin: 0; font-size: 15px; }
+
+/* The mic in the "Say …" line pulses: Bolo is listening, you can speak now. */
+.say-mic { position: relative; }
+.say-mic::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--pink); animation: live 1.3s ease-out infinite; }
+@keyframes live { from { transform: scale(0.85); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+.screen > button.btn + button.btn + button.btn { margin-top: 12px; }
