@@ -33,6 +33,8 @@ First-time patients and the family member holding the phone. Elderly people. Peo
 8. **Medicine check.** See what is in stock and at which counter, and what you must buy outside.
 9. **All done.** A reminder to bring the report back, and *Send plan to family*.
 
+**Fully hands-free.** After the first tap on your language, you never have to touch the screen. After Bolo speaks, it keeps listening. Say *"pahunch gaya"*, *"I have reached"*, *"ho gaya"*, *"haan"* or *"chalo"* to move to the next step. Say *"phir se"* to hear a step again, or *"peeche"* to go back. On the home screen and after the doctor, just say where you need to go. Hold the phone to your ear in a noisy corridor; earphones work best.
+
 **Wheelchair-friendly routes.** Tap the *Wheelchair* button on the home screen. Every route then uses ramps and lifts, never stairs or steps, and shows a *Step-free route* badge.
 
 **When voice fails.** If Bolo can't hear you twice, it shows big picture tiles you can tap. If two places sound alike, it asks *"Which one?"* with two big cards.
