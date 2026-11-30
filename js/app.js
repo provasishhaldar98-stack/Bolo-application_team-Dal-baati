@@ -204,6 +204,7 @@ function voiceCommand(name, params, alternatives, el) {
   if (byLabel) return fire(byLabel);
   if (name === "alldone") {
     if (said(text, ["family", "send", "bhejo", "share", "परिवार", "भेजो", "भेजें"])) return fire(primary);
+    if (said(text, ["home", "होम", "घर", "ghar", "होम पेज"])) { go("home", {}, { reset: true }); return true; }
     if (said(text, W.again) || said(text, ["start", "new", "naya", "नया", "शुरू", "শুরু", "தொடங்கு", "మొదలు", "सुरू"])) return fire(secondary);
     return false;
   }
@@ -777,6 +778,7 @@ const SCREENS = {
           Object.assign(state, { dept: null, plan: [], meds: null, fails: 0, heard: "", greeted: false });
           go("home", {}, { reset: true });
         }),
+        button("Go to Home", "arrow", "white", () => go("home", {}, { reset: true })),
       ],
       onEnter() { confetti(root); buzz([30, 40, 30, 40, 60]); say("c_done"); },
     };
