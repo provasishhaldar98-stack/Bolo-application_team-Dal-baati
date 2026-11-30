@@ -1,0 +1,121 @@
+{
+  "_note": "Mock data for a fictional hospital. In a real rollout, staff or a volunteer record these routes once by voice.",
+  "name": {
+    "en": "Government Medical College Hospital",
+    "hi": "राजकीय मेडिकल कॉलेज अस्पताल",
+    "bn": "সরকারি মেডিকেল কলেজ হাসপাতাল",
+    "ta": "அரசு மருத்துவக் கல்லூரி மருத்துவமனை",
+    "te": "ప్రభుత్వ వైద్య కళాశాల ఆసుపత్రి",
+    "mr": "शासकीय वैद्यकीय महाविद्यालय रुग्णालय"
+  },
+  "reportTime": "2 PM",
+  "places": {
+    "gate": { "kind": "gate", "block": "A", "floor": 0 },
+    "registration": {
+      "kind": "registration", "icon": "📝", "tint": "aqua",
+      "block": "A", "floor": 0, "label": ["counter", 1], "landmark": "helpdesk", "side": "left",
+      "name": { "en": "Registration counter", "hi": "रजिस्ट्रेशन काउंटर", "bn": "রেজিস্ট্রেশন কাউন্টার", "ta": "பதிவு கவுண்டர்", "te": "రిజిస్ట్రేషన్ కౌంటర్", "mr": "नोंदणी काउंटर" },
+      "short": { "en": "Registration", "hi": "पर्ची", "bn": "রেজিস্ট্রেশন", "ta": "பதிவு", "te": "రిజిస్ట్రేషన్", "mr": "नोंदणी" }
+    },
+    "cardiology": {
+      "kind": "doctor", "icon": "❤️", "tint": "pink",
+      "block": "B", "floor": 2, "label": ["room", 14], "landmark": "benches", "side": "right",
+      "name": { "en": "Heart doctor", "hi": "दिल के डॉक्टर", "bn": "হার্টের ডাক্তার", "ta": "இதய மருத்துவர்", "te": "గుండె డాక్టర్", "mr": "हृदयाचे डॉक्टर" }
+    },
+    "orthopaedics": {
+      "kind": "doctor", "icon": "🦴", "tint": "lavender",
+      "block": "B", "floor": 1, "label": ["room", 8], "landmark": "water", "side": "left",
+      "name": { "en": "Bone doctor", "hi": "हड्डी के डॉक्टर", "bn": "হাড়ের ডাক্তার", "ta": "எலும்பு மருத்துவர்", "te": "ఎముకల డాక్టర్", "mr": "हाडांचे डॉक्टर" }
+    },
+    "dermatology": {
+      "kind": "doctor", "icon": "🧴", "tint": "sky",
+      "block": "B", "floor": 1, "label": ["room", 11], "landmark": "plant", "side": "right",
+      "name": { "en": "Skin doctor", "hi": "त्वचा के डॉक्टर", "bn": "চামড়ার ডাক্তার", "ta": "தோல் மருத்துவர்", "te": "చర్మ డాక్టర్", "mr": "त्वचेचे डॉक्टर" }
+    },
+    "ophthalmology": {
+      "kind": "doctor", "icon": "👁️", "tint": "sky",
+      "block": "C", "floor": 0, "label": ["room", 3], "landmark": "bluedoor", "side": "left",
+      "name": { "en": "Eye doctor", "hi": "आँख के डॉक्टर", "bn": "চোখের ডাক্তার", "ta": "கண் மருத்துவர்", "te": "కంటి డాక్టర్", "mr": "डोळ्यांचे डॉक्टर" }
+    },
+    "paediatrics": {
+      "kind": "doctor", "icon": "🧸", "tint": "yellow",
+      "block": "A", "floor": 1, "label": ["room", 6], "landmark": "board", "side": "right",
+      "name": { "en": "Child doctor", "hi": "बच्चों के डॉक्टर", "bn": "শিশুর ডাক্তার", "ta": "குழந்தை மருத்துவர்", "te": "పిల్లల డాక్టర్", "mr": "मुलांचे डॉक्टर" }
+    },
+    "ent": {
+      "kind": "doctor", "icon": "👂", "tint": "yellow",
+      "block": "C", "floor": 1, "label": ["room", 9], "landmark": "water", "side": "right",
+      "name": { "en": "Ear, nose, throat doctor", "hi": "कान-नाक-गले के डॉक्टर", "bn": "নাক-কান-গলার ডাক্তার", "ta": "காது மூக்கு தொண்டை மருத்துவர்", "te": "చెవి ముక్కు గొంతు డాక్టర్", "mr": "कान-नाक-घसा डॉक्टर" }
+    },
+    "gynaecology": {
+      "kind": "doctor", "icon": "🤰", "tint": "pink",
+      "block": "D", "floor": 0, "label": ["room", 5], "landmark": "plant", "side": "left",
+      "name": { "en": "Women's doctor", "hi": "महिला डॉक्टर", "bn": "মহিলাদের ডাক্তার", "ta": "பெண்கள் மருத்துவர்", "te": "మహిళల డాక్టర్", "mr": "महिलांचे डॉक्टर" }
+    },
+    "medicine": {
+      "kind": "doctor", "icon": "🩺", "tint": "lavender",
+      "block": "A", "floor": 0, "label": ["room", 2], "landmark": "benches", "side": "left",
+      "name": { "en": "General doctor", "hi": "सामान्य डॉक्टर", "bn": "সাধারণ ডাক্তার", "ta": "பொது மருத்துவர்", "te": "జనరల్ డాక్టర్", "mr": "सामान्य डॉक्टर" }
+    },
+    "lab": {
+      "kind": "lab", "icon": "🧪", "tint": "pink",
+      "block": "A", "floor": 0, "label": ["counter", 3], "landmark": "canteen", "side": "right",
+      "name": { "en": "Blood test", "hi": "खून की जाँच", "bn": "রক্ত পরীক্ষা", "ta": "இரத்தப் பரிசோதனை", "te": "రక్త పరీక్ష", "mr": "रक्त तपासणी" }
+    },
+    "xray": {
+      "kind": "lab", "icon": "🩻", "tint": "sky",
+      "block": "C", "floor": 0, "label": ["room", 1], "landmark": "bluedoor", "side": "right",
+      "name": { "en": "X-ray", "hi": "एक्स-रे", "bn": "এক্স-রে", "ta": "எக்ஸ்-ரே", "te": "ఎక్స్-రే", "mr": "एक्स-रे" }
+    },
+    "pharmacy": {
+      "kind": "pharmacy", "icon": "💊", "tint": "aqua",
+      "block": "A", "floor": 0, "label": ["counter", 4], "landmark": "water", "side": "left",
+      "name": { "en": "Medicines", "hi": "दवाई", "bn": "ওষুধ", "ta": "மருந்துகள்", "te": "మందులు", "mr": "औषधे" }
+    }
+  },
+  "intents": {
+    "_note": "strong words score 3, weak words score 1. Matched as substrings after lower-casing.",
+    "cardiology": {
+      "strong": ["heart", "dil", "hriday", "cardio", "chest pain", "seene", "seena", "दिल", "हृदय", "हार्ट", "सीने", "হার্ট", "হৃদয়", "বুকে ব্যথা", "இதய", "ஹார்ட்", "గుండె", "హార్ట్", "हृदयाचे", "छातीत"],
+      "weak": ["chest", "saans", "धड़कन", "chhati", "छाती"]
+    },
+    "orthopaedics": {
+      "strong": ["haddi", "bone", "joint", "fracture", "ghutna", "ghutne", "kamar", "ortho", "हड्डी", "घुटन", "कमर", "জোড়", "হাড়", "எலும்பு", "మోకాలు", "ఎముక", "हाड", "गुडघ"],
+      "weak": ["pair", "leg", "dard", "pain", "sujan", "swelling", "पैर", "दर्द", "सूजन", "ব্যথা", "வலி", "నొప్పి", "दुखत"]
+    },
+    "dermatology": {
+      "strong": ["skin", "chamdi", "chamri", "khujli", "rash", "daad", "itch", "त्वचा", "खुजली", "चमड़ी", "दाद", "চামড়া", "চুলকানি", "தோல்", "చర్మ", "खाज"],
+      "weak": ["daag", "sujan", "swelling", "दाग", "सूजन", "pair", "पैर"]
+    },
+    "ophthalmology": {
+      "strong": ["aankh", "ankh", "eye", "nazar", "chashma", "आंख", "आँख", "नज़र", "चश्मा", "চোখ", "கண்", "కన్ను", "కంటి", "डोळ"],
+      "weak": ["dikhai", "दिखाई"]
+    },
+    "paediatrics": {
+      "strong": ["bachcha", "bachche", "bacche", "baccha", "child", "baby", "kid", "बच्चा", "बच्चे", "बच्ची", "শিশু", "বাচ্চা", "குழந்தை", "పిల్ల", "బిడ్డ", "बाळ", "मुलाला", "मूल"],
+      "weak": []
+    },
+    "ent": {
+      "strong": ["kaan", "naak", "gala", "ear", "nose", "throat", "कान", "नाक", "गला", "गले", "কান", "গলা", "காது", "தொண்டை", "చెవి", "గొంతు", "घसा"],
+      "weak": []
+    },
+    "gynaecology": {
+      "strong": ["pregnan", "garbh", "delivery", "mahila", "women", "gynae", "गर्भ", "प्रसूति", "महिला", "গর্ভ", "கர்ப்ப", "గర్భ", "गरोदर"],
+      "weak": []
+    },
+    "medicine": {
+      "strong": ["bukhar", "fever", "sugar", "diabetes", "khansi", "cough", "general", "बुखार", "खांसी", "खाँसी", "शुगर", "জ্বর", "காய்ச்சல்", "జ్వరం", "ताप"],
+      "weak": ["bp", "kamzori", "weakness", "कमज़ोरी", "dard", "pain", "दर्द"]
+    }
+  },
+  "tests": {
+    "lab": ["khoon", "blood", "jaanch", "jaach", "test", "urine", "peshab", "cbc", "sugar test", "खून", "जांच", "जाँच", "पेशाब", "রক্ত", "পরীক্ষা", "இரத்த", "பரிசோதனை", "రక్త", "పరీక్ష", "रक्त", "तपासणी"],
+    "xray": ["x-ray", "xray", "x ray", "एक्स", "এক্স", "எக்ஸ்", "ఎక్స్"]
+  },
+  "medicineWords": ["dawai", "dawa", "medicine", "goli", "tablet", "दवा", "दवाई", "गोली", "ওষুধ", "மருந்து", "మందు", "औषध"],
+  "commands": {
+    "next": ["haan", "yes", "dikh", "mil gaya", "ok", "okay", "aage", "next", "done", "हाँ", "हां", "दिख", "मिल गया", "हो गया", "হ্যাঁ", "দেখ", "ஆம்", "தெரி", "అవును", "కనిపి", "हो", "दिसल"],
+    "repeat": ["phir", "dobara", "again", "repeat", "फिर", "दोबारा", "আবার", "மீண்டும்", "మళ్ళీ", "पुन्हा"],
+    "no": ["nahi", "nahin", "no", "galat", "wrong", "नहीं", "गलत", "না", "இல்லை", "కాదు", "नाही"]
+  }
+}
