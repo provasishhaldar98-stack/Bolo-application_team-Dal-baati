@@ -43,9 +43,6 @@ First-time patients and the family member holding the phone. Elderly people. Peo
 
 **Change language.** Long-press the *You are at* hospital card on the home screen.
 
-## Design
-
-The screens follow our Figma file one to one ([Bolo screens · restyled](https://www.figma.com/design/qHDTG6pj7KWTjzltjeTAiL/Bolo-Application_Scaler-Hackathon)): 16 screens for the main flow and help, plus the step-free versions of the two walking screens. Screen text is in English as in the design; Bolo speaks and captions each step in your language. Flat illustrations are inline SVG (`public/js/art.js`).
 
 ## How to run it (judges)
 
