@@ -30,10 +30,10 @@ First-time patients and the family member holding the phone. Elderly people. Peo
 5. **Walk, one spoken step at a time.** "Go to the lift, turn right." Tap *I see it* for the next step.
 6. **After the doctor, tell Bolo where the doctor sent you.** Hold the mic and speak, for example *"Khoon ki jaanch aur dawai."* Or tap *Add prescription photo*. Bolo reads it, says the tests and medicines back, and asks you to check them with the pharmacist. Without an AI key this is a clearly labelled demo read.
 7. **The plan updates.** The blood test at Counter 3 is added (report at 2 PM).
-8. **Medicine check.** See what is in stock and at which counter, and what you must buy outside.
+8. **Medicine check, then the walk to the pharmacy.** See what is in stock and at which counter, and what you must buy outside. Say *"le chalo"* and Bolo guides you there ("Turn left, go to Counter 4"), then tells you when you have reached.
 9. **All done.** A reminder to bring the report back, and *Send plan to family*.
 
-**Fully hands-free.** After the first tap on your language, you never have to touch the screen. After Bolo speaks, it keeps listening. Say *"pahunch gaya"*, *"I have reached"*, *"ho gaya"*, *"haan"* or *"chalo"* to move to the next step. Say *"phir se"* to hear a step again, or *"peeche"* to go back. On the home screen and after the doctor, just say where you need to go. Hold the phone to your ear in a noisy corridor; earphones work best.
+**Fully hands-free.** After the first tap on your language, you never have to touch the screen. After Bolo speaks, it keeps listening. Say *"pahunch gaya"*, *"I have reached"*, *"ho gaya"*, *"haan"* or *"chalo"* to move to the next step. Say *"aage kya?"* for the next direction, *"phir se"* to hear a step again, or *"peeche"* to go back. Every screen shows a small *Say "…"* line, so people know what to say. On the home screen and after the doctor, just say where you need to go. Hold the phone to your ear in a noisy corridor; earphones work best.
 
 **Wheelchair-friendly routes.** Tap the *Wheelchair* button on the home screen. Every route then uses ramps and lifts, never stairs or steps, and shows a *Step-free route* badge.
 
