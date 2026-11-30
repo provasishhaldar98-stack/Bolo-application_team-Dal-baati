@@ -10,7 +10,7 @@ import { loadStrings, t, pick, speechCode, LANGS } from "./i18n.js";
 import { speak, listen, stopListening, stopSpeaking, canListen } from "./voice.js";
 import { matchDepartment, detectLanguage, parseDoctorSaid } from "./intent.js";
 import { newPlan, addTests, currentIndex, planText } from "./plan.js";
-import { checkMedicines, counterFor } from "./prescription.js";
+import { checkMedicines, counterFor, readPrescription } from "./prescription.js";
 import { loadNotices, addNotice, removeNotice } from "./staff.js";
 import { h, art, button, answerButtons, headline, tag, dock, sideButton, journeyBar, caption, setCaption, patientCaption, micButton, toast, confetti, buzz } from "./ui.js";
 import * as A from "./art.js";
@@ -104,7 +104,7 @@ function frame(s, isBack) {
     s.right || null);
   cap = caption();
   const body = (s.content || []).map((c) => (c === CAP ? cap : c));
-  const el = h("section", { class: `screen bg-${s.bg || "peri"} ${isBack ? "back-anim" : ""}` },
+  const el = h("section", { class: `screen bg-${s.bg || "peri"} ${s.cls || ""} ${isBack ? "back-anim" : ""}` },
     header, ...body, h("div", { class: "flex" }), ...(s.bottom || []).map((c) => (c === CAP ? cap : c)), s.dock || null);
   if (s.dock) el.classList.add("has-dock");
 
@@ -289,11 +289,11 @@ const SCREENS = {
       h("span", { class: "pin", html: ICON.pin }),
       h("span", { class: "hosp-text" }, h("small", {}, "You are at"), h("strong", {}, H.shortName || H.name.en)));
     longPress(hosp, 700, () => go("language"));
-    const wc = sideButton({ side: "l", tone: "blue", markup: A.wheelchairChip(), label: "Wheelchair", pressed: state.wheelchair, onClick: (b) => {
+    const wc = sideButton({ side: "l", tone: "blue", markup: '<img src="assets/toggle-wheelchair.svg" alt="" width="64" height="64">', label: "Wheelchair", pressed: state.wheelchair, onClick: (b) => {
       state.wheelchair = !state.wheelchair; b.setAttribute("aria-pressed", String(state.wheelchair));
       if (state.wheelchair) say("step_free"); else setCaption(cap, t("c_home", {}, state.lang));
     } });
-    const fam = sideButton({ side: "r", tone: "cyan", markup: A.familyChip(), label: "Family", pressed: state.family, onClick: (b) => {
+    const fam = sideButton({ side: "r", tone: "cyan", markup: '<img src="assets/toggle-family.svg" alt="" width="64" height="64">', label: "Family", pressed: state.family, onClick: (b) => {
       state.family = !state.family; b.setAttribute("aria-pressed", String(state.family));
     } });
     return {
@@ -478,20 +478,87 @@ const SCREENS = {
     };
   },
 
-  // 10 · What did the doctor say?
+  // 10 · What did the doctor say?  Speak, or add a photo of the prescription.
   rx() {
+    const file = h("input", { type: "file", accept: "image/*", capture: "environment", class: "sr-only", "aria-hidden": "true", tabindex: "-1" });
+    file.addEventListener("change", () => { const f = file.files && file.files[0]; if (f) go("rxread", { file: f }); });
+    const upload = h("button", { class: "card talk upload", "aria-label": "Add a photo of the prescription", onclick: () => { buzz(); file.click(); } },
+      art(A.doctorTalkArt(), "art a110"),
+      h("span", { class: "upload-pill" }, h("span", { class: "ico", html: ICON.camera }), "Add prescription photo"));
     return {
       right: journeyBar(state.plan, stopIndex()),
       content: [
         h("div", { style: "height:14px" }),
         headline("What did the", "doctor say?", "h32"),
+        h("p", { class: "sub" }, "Where do you need to go next? A test, or medicines?"),
         h("div", { style: "height:14px" }),
-        h("div", { class: "card talk" }, art(A.doctorTalkArt(), "art a150")),
+        upload, file,
         h("div", { style: "height:14px" }),
         CAP,
       ],
       dock: dock({ mic: micButton({ label: "Hold and speak", onStart: () => startListening("doctor") }), label: "Hold and speak" }),
       onEnter() { say("c_tell"); },
+    };
+  },
+
+  // 10a · Reading the prescription photo
+  rxread({ file }) {
+    const url = file ? URL.createObjectURL(file) : null;
+    return {
+      right: journeyBar(state.plan, stopIndex()),
+      content: [
+        h("div", { style: "height:14px" }),
+        headline("Reading your", "prescription…", "h32"),
+        h("div", { style: "height:18px" }),
+        h("div", { class: "card talk rx-photo" },
+          url ? h("img", { src: url, alt: "Your prescription photo" }) : art(A.paperArt(), "art a150"),
+          h("span", { class: "spinner", "aria-hidden": "true" })),
+        h("div", { style: "height:14px" }),
+        CAP,
+      ],
+      async onEnter() {
+        say("rx_reading");
+        const r = await readPrescription(file, state.dept, P);
+        if (history[history.length - 1].name !== "rxread") return;
+        go("rxcheck", { tests: r.tests, medicines: r.medicines, demo: r.demo }, { replace: true });
+      },
+    };
+  },
+
+  // 10b · Read-back: Bolo says what it read, before changing the plan.
+  rxcheck({ tests, medicines, demo }) {
+    const meds = checkMedicines(medicines, P, state.notices);
+    const list = h("div", { class: "rx-list" });
+    tests.forEach((id) => list.append(h("div", { class: "rx-row" },
+      h("span", { class: "plan-ic" }, stopIcon(id)),
+      h("span", { class: "rx-name" }, nameEn(id)),
+      tag("Test", "pink"))));
+    meds.items.forEach((m) => list.append(h("div", { class: "rx-row" },
+      h("span", { class: "plan-ic" }, h("span", { class: "stop-ic", html: A.stopIcon("med") })),
+      h("span", { class: "rx-name" }, m.name),
+      m.inStock ? tag("Counter " + m.counter, "cyan") : tag("Buy outside", "peri"))));
+    return {
+      right: journeyBar(state.plan, stopIndex()),
+      content: [
+        h("div", { style: "height:14px" }),
+        headline("Is this", "right?", "h30"),
+        h("div", { style: "height:6px" }),
+        demo ? h("div", { class: "tags" }, tag("Demo read · AI key not set", "peri")) : null,
+        h("div", { style: "height:12px" }),
+        list,
+        h("div", { style: "height:10px" }),
+        CAP,
+      ],
+      cls: "rxcheck",
+      bottom: answerButtons({
+        yesLabel: "Yes, that's right", againLabel: "Retake photo",
+        onYes: () => { state.meds = meds; applyDoctor(tests, { replace: true }); },
+        onAgain: () => back(),
+      }),
+      onEnter() {
+        const names = [...tests.map((id) => nameIn(id, state.lang)), ...meds.items.map((m) => m.name)].join(", ");
+        say("rx_check_spoken", { list: names });
+      },
     };
   },
 
@@ -660,7 +727,6 @@ async function start() {
     root.innerHTML = "<p style='padding:80px 24px;font-size:20px'>Could not load Bolo data. Please open it through <b>docker compose up</b> at http://localhost:8080.</p>";
     return;
   }
-  void P; void checkMedicines;
   state.notices = loadNotices();
   if (location.hash === "#staff") go("staff");
   else go("language");

@@ -24,11 +24,11 @@ First-time patients and the family member holding the phone. Elderly people. Peo
 ## What Bolo does
 
 1. **Pick your language.** Hindi, English, Bengali, Tamil, Telugu or Marathi.
-2. **Say why you came.** For example: *"Mujhe heart ke doctor ko dikhana hai."*
+2. **Say why you came, in your own words.** For example: *"Mujhe heart ke doctor ko dikhana hai"*, *"bukhar hai"*, or just *"I need to see a doctor"* (that goes to the General doctor).
 3. **Bolo reads it back.** "Heart doctor?" Tap Yes, or say it again.
 4. **You get a plan.** Registration, then Heart doctor (Room 14), then Medicines.
 5. **Walk, one spoken step at a time.** "Go to the lift, turn right." Tap *I see it* for the next step.
-6. **After the doctor, tell Bolo what the doctor said.** Hold the mic and speak, for example *"Khoon ki jaanch aur dawai."*
+6. **After the doctor, tell Bolo where the doctor sent you.** Hold the mic and speak, for example *"Khoon ki jaanch aur dawai."* Or tap *Add prescription photo*. Bolo reads it, says the tests and medicines back, and asks you to check them with the pharmacist. Without an AI key this is a clearly labelled demo read.
 7. **The plan updates.** The blood test at Counter 3 is added (report at 2 PM).
 8. **Medicine check.** See what is in stock and at which counter, and what you must buy outside.
 9. **All done.** A reminder to bring the report back, and *Send plan to family*.
@@ -73,7 +73,7 @@ The main screen loads with no keys and no internet setup. The whole app also wor
 | Say why you came | ✅ Hold the mic and speak | ✅ After two misses → picture tiles |
 | Confirm | ✅ Read back aloud | ✅ Yes / Say again |
 | Walking steps | ✅ Spoken + "haan, dikh gaya" | ✅ I see it / Say again |
-| After the doctor | ✅ "Khoon ki jaanch aur dawai" | ✅ After two misses → picture tiles |
+| After the doctor | ✅ "Khoon ki jaanch aur dawai" | ✅ Prescription photo, or picture tiles after two misses |
 | Every spoken line | ✅ Also shown as a caption | — |
 
 Voice uses the free speech features built into the browser (Web Speech API). It works best in Chrome. Chrome sends the audio to Google to turn it into text, so it needs internet, but no key. In browsers without voice (like Firefox), Bolo says so and goes straight to tap tiles.
