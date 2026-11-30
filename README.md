@@ -29,7 +29,7 @@ First-time patients and the family member holding the phone. Elderly people. Peo
 4. **You get a plan.** Registration, then Heart doctor (Room 14), then Medicines.
 5. **Walk, one spoken step at a time.** "Go to the lift, turn right." Tap *I see it* for the next step.
 6. **After the doctor, tell Bolo where the doctor sent you.** Hold the mic and speak, for example *"Khoon ki jaanch aur dawai."* Or tap *Add prescription photo*. Bolo reads it, says the tests and medicines back, and asks you to check them with the pharmacist. Without an AI key this is a clearly labelled demo read.
-7. **The plan updates.** The blood test at Counter 3 is added (report at 2 PM).
+7. **The plan updates.** The blood test at Counter 3 is added (report at 2 PM). Bolo walks you there ("Turn right, go to Counter 3"), then tells you when you have reached.
 8. **Medicine check, then the walk to the pharmacy.** See what is in stock and at which counter, and what you must buy outside. Say *"le chalo"* and Bolo guides you there ("Turn left, go to Counter 4"), then tells you when you have reached.
 9. **All done.** A reminder to bring the report back, and *Send plan to family*.
 
