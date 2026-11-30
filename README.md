@@ -4,6 +4,8 @@
 
 Built for *India Runs on Voice* by Scaler × Wispr (Round 2). Tracks: Healthcare and Everyday Access.
 
+**Try it live:** https://provasishhaldar98-stack.github.io/Bolo-application_team-Dal-baati/ (open in Chrome; allow the mic)
+
 <p>
   <img src="docs/screens/02-home.png" width="190" alt="Home screen with the big mic" />
   <img src="docs/screens/05-plan.png" width="190" alt="Your plan" />
