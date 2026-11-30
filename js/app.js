@@ -61,10 +61,12 @@ const ORD_HI = { 1: "पहली", 2: "दूसरी", 3: "तीसरी", 
 
 // Speak a caption line in the chosen language and show it next to the mascot.
 // If the phone has no voice for this language, it speaks the English line instead.
+let lastSpeech = Promise.resolve();
 function say(key, params = {}) {
   const text = t(key, params, state.lang);
   setCaption(cap, text);
-  return speak(text, speechCode(state.lang), { text: t(key, params, "en"), code: "en-IN" });
+  lastSpeech = speak(text, speechCode(state.lang), { text: t(key, params, "en"), code: "en-IN" });
+  return lastSpeech;
 }
 
 // ---------------------------------------------------------------- router
@@ -90,7 +92,125 @@ function render(isBack) {
   root.querySelector(".screen")?.remove();
   root.append(el);
   if (name !== "listening") stopListening();
+  const tok = ++hfToken;
+  lastSpeech = Promise.resolve();
   if (screen.onEnter) screen.onEnter();
+  armHandsFree(name, params, tok, el);
+}
+
+// ---------------------------------------------------------------- hands-free
+// After Bolo speaks, the phone keeps listening, so every step can be done by voice:
+// "pahunch gaya", "haan", "next", "phir se", "peeche", or a place name. No taps needed
+// after the first language tap (browsers need one tap before they allow the mic).
+let hfToken = 0;
+let unlocked = false;
+["pointerdown", "keydown"].forEach((ev) => window.addEventListener(ev, () => { unlocked = true; }, { capture: true }));
+const NO_HF = new Set(["language", "listening", "rxread", "staff"]);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function armHandsFree(name, params, tok, el) {
+  if (!canListen || !unlocked || NO_HF.has(name)) return;
+  await lastSpeech;
+  await wait(250);
+  const mic = el.querySelector(".dock .mic");
+  let quickFails = 0;
+  while (tok === hfToken && !document.hidden) {
+    const started = Date.now();
+    mic && mic.classList.add("listening");
+    const res = await listen(speechCode(state.lang));
+    mic && mic.classList.remove("listening");
+    if (tok !== hfToken) return;
+    if (["not-allowed", "service-not-allowed", "unsupported", "network"].includes(res.error)) return;
+    if (Date.now() - started < 600) { if (++quickFails > 3) return; await wait(500); continue; }
+    quickFails = 0;
+    if (!res.alternatives.length || !res.alternatives[0].text) continue;
+    if (voiceCommand(name, params, res.alternatives, el)) {
+      // Same screen still showing (e.g. "say again" repeated the step): wait for Bolo, then listen again.
+      await wait(60);
+      if (tok !== hfToken) return;
+      await lastSpeech;
+      await wait(250);
+    }
+  }
+}
+
+// Word lists: whole words, or the start of a longer word (so "pahunch" also catches "pahunche").
+const W = {
+  no: ["no", "nahi", "nahin", "nai", "galat", "wrong", "नहीं", "नही", "गलत", "না", "இல்லை", "కాదు", "లేదు", "नाही", "चूक"],
+  again: ["again", "repeat", "say again", "once more", "phir se", "fir se", "dobara", "dubara", "samjha nahi", "फिर से", "दोबारा", "दुबारा", "आবার", "আবার", "மீண்டும்", "మళ్ళీ", "पुन्हा"],
+  back: ["back", "go back", "peeche", "piche", "pichhe", "wapas", "vapas", "पीछे", "वापस", "পেছনে", "பின்னால்", "వెనక్కి", "मागे"],
+  yes: ["yes", "yeah", "yep", "ok", "okay", "haan", "han", "haa", "ji", "haanji", "sahi", "theek", "thik", "correct", "right", "sure",
+    "reached", "reach", "i am here", "i'm here", "here", "pahunch", "pahuch", "puhunch", "aa gaya", "aa gayi", "aa gaye", "aagaya",
+    "dikh gaya", "dikh gayi", "dikh raha", "see it", "i see", "found", "done", "finished", "ho gaya", "hogaya", "ho gayi", "mil gaya",
+    "next", "aage", "chalo", "let's go", "lets go", "go", "start", "take me", "le chalo", "got it",
+    "हाँ", "हां", "जी", "सही", "ठीक", "पहुँच", "पहुंच", "पहुच", "आ गया", "आ गई", "आ गए", "आ गयी", "दिख गया", "दिख गई", "दिख रहा",
+    "हो गया", "हो गई", "मिल गया", "अगला", "आगे", "चलो", "चलिए", "ओके", "यस", "डन", "नेक्स्ट", "रीच",
+    "হ্যাঁ", "ঠিক", "পৌঁছে", "এসে গেছি", "হয়ে গেছে", "চলো", "ஆம்", "சரி", "வந்துட்டேன்", "வந்தேன்", "முடிந்தது",
+    "అవును", "సరే", "చేరుకున్నాను", "వచ్చాను", "అయిపోయింది", "बरोबर", "पोहोचलो", "पोहोचले", "आलो", "झालं", "झाले"],
+};
+const TILE_WORDS = [
+  ["registration", "register", "parchi", "slip", "पर्ची", "रजिस्ट्रेशन", "निबंधन"],
+  ["doctor", "daktar", "डॉक्टर", "डाक्टर", "ডাক্তার", "மருத்துவர்", "డాక్టర్"],
+  ["blood", "khoon", "test", "jaanch", "jaanch", "खून", "जांच", "जाँच", "रक्त", "রক্ত", "இரத்த", "రక్త"],
+  ["medicine", "medicines", "dawai", "dawa", "pharmacy", "दवा", "दवाई", "औषध", "ওষুধ", "மருந்து", "మందు"],
+];
+function tokensOf(text) { return String(text).toLowerCase().replace(/[.,!?।॥"“”]/g, " ").replace(/\s+/g, " ").trim(); }
+function said(text, list) {
+  const sp = " " + text + " ";
+  const toks = text.split(" ");
+  return list.some((w) => {
+    const k = w.toLowerCase();
+    if (k.includes(" ")) return sp.includes(" " + k + " ") || sp.includes(" " + k);
+    return toks.some((tk) => tk === k || (k.length >= 4 && tk.startsWith(k)));
+  });
+}
+
+// Runs the screen's action for what was said. Returns true when it acted.
+function voiceCommand(name, params, alternatives, el) {
+  const text = alternatives.map((a) => tokensOf(a.text)).join(" ");
+  const fire = (btn) => { if (!btn) return false; btn.click(); return true; };
+  const btns = [...el.querySelectorAll(".btn")];
+  const primary = btns.find((b) => !b.classList.contains("btn-white"));
+  const secondary = btns.find((b) => b.classList.contains("btn-white"));
+
+  if (name === "home" || name === "rx") {
+    if (said(text, W.back) && name === "rx") { back(); return true; }
+    const ctx = name === "home" ? "home" : "doctor";
+    history.push({ name: "listening", params: { ctx } });
+    handleHeard(ctx, alternatives);
+    return true;
+  }
+  if (name === "which") {
+    const r = matchDepartment(alternatives, H.intents);
+    const opts = params.options;
+    let pick = r.dept && opts.includes(r.dept) ? r.dept : r.options && r.options.find((o) => opts.includes(o));
+    if (!pick && said(text, ["first", "pehla", "pehle", "पहला", "पहले"])) pick = opts[0];
+    if (!pick && said(text, ["second", "doosra", "dusra", "दूसरा", "दूसरे"])) pick = opts[1];
+    if (pick) { startPlan(pick); return true; }
+    if (said(text, W.back)) { back(); return true; }
+    return false;
+  }
+  if (name === "tiles") {
+    const i = TILE_WORDS.findIndex((words) => said(text, words));
+    if (i >= 0) return fire(el.querySelectorAll(".tile")[i]);
+    if (said(text, W.back)) { back(); return true; }
+    return false;
+  }
+  // A button's own words ("start again", "take me there", "send plan to family").
+  const byLabel = btns.find((b) => { const l = tokensOf(b.textContent); return l.length > 3 && (" " + text + " ").includes(" " + l + " "); });
+  if (byLabel) return fire(byLabel);
+  if (name === "alldone") {
+    if (said(text, ["family", "send", "bhejo", "share", "परिवार", "भेजो", "भेजें"])) return fire(primary);
+    if (said(text, W.again) || said(text, ["start", "new", "naya", "नया", "शुरू"])) return fire(secondary);
+    return false;
+  }
+  if (said(text, W.back)) { back(); return true; }
+  if (said(text, W.no) || said(text, W.again)) {
+    if (secondary) return fire(secondary);
+    render(false); return true;          // say this step again
+  }
+  if (said(text, W.yes)) return fire(primary);
+  return false;
 }
 
 // Shared frame: header (back + title or journey), body, footer.
@@ -156,7 +276,7 @@ function nextStop() {
   if (!s) return go("alldone");
   const kind = place(s.id).kind;
   if (kind === "registration" || kind === "doctor") return go("walk");
-  if (kind === "lab") return go("arrived");                 // 11 → 12
+  if (kind === "lab") return go("arrived", { id: s.id });                 // 11 → 12
   return go("medcheck");                                    // 12 → 13
 }
 
@@ -244,6 +364,11 @@ window.bolo = {
     stopListening();
     if (history[history.length - 1]?.name !== "listening") history.push({ name: "listening", params: { ctx } });
     handleHeard(ctx, [{ text, confidence }]);
+  },
+  // Test hook: window.bolo.voice("pahunch gaya") runs a hands-free voice command on this screen.
+  voice(text) {
+    const { name, params } = history[history.length - 1];
+    return voiceCommand(name, params, [{ text, confidence: 0.9 }], root.querySelector(".screen"));
   },
   state,
 };
@@ -433,7 +558,7 @@ const SCREENS = {
       ],
       bottom: answerButtons({
         yesLabel: c.ok, againLabel: "Say again",
-        onYes: () => go("arrived"),
+        onYes: () => go("arrived", { id: s.id }),
         onAgain: () => say(c.key, c.params),
       }),
       onEnter() { say(c.key, c.params); },
@@ -441,8 +566,10 @@ const SCREENS = {
   },
 
   // 07 · 09 · 12 · Arrived
-  arrived() {
-    const s = currentStop();
+  arrived({ id } = {}) {
+    // The stop this screen is about (stays right when someone goes back to it).
+    const s = state.plan.find((x) => x.id === id) || currentStop();
+    const markCurrentDone = () => { s.status = "done"; };
     const p = place(s.id);
     let tone, bg, picture, title, details, action, key, params = {};
     if (p.kind === "registration") {
