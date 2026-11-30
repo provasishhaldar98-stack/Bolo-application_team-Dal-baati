@@ -8,6 +8,7 @@
     "te": "ప్రభుత్వ వైద్య కళాశాల ఆసుపత్రి",
     "mr": "शासकीय वैद्यकीय महाविद्यालय रुग्णालय"
   },
+  "shortName": "Govt. Medical College",
   "reportTime": "2 PM",
   "places": {
     "gate": { "kind": "gate", "block": "A", "floor": 0 },

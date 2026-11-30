@@ -1,15 +1,18 @@
 // app.js — Bolo: state, screen router and all screens.
-// Flow: language → home → listening → confirm → plan → walk … arrive → (doctor)
-// → prescription → plan updated → walk … → medicine check → walk → all done.
-// Help: two failed tries → picture tiles. Unsure → "Which one?".
+// The screens follow the Figma page "Bolo screens · restyled" one to one:
+// 01 Language → 02 Home → 03 Listening → 04 Confirm → 05 Your plan → 06 Walk → 07 Arrived · Registration
+// → 08 Walk · Floor 2 → 09 Arrived · Doctor → 10 What did the doctor say? → 11 Plan updated
+// → 12 Arrived · Blood test → 13 Medicine check → 14 All done.  Help: 15 Didn't hear, 16 Which one?
+// Wheelchair ON swaps 06 and 08 for the step-free versions (06b, 08b).
+// Screen text is English, as in the design. Bolo's spoken line (the caption) uses the chosen language.
 
 import { loadStrings, t, pick, speechCode, LANGS } from "./i18n.js";
 import { speak, listen, stopListening, stopSpeaking, canListen } from "./voice.js";
-import { matchDepartment, detectLanguage, matchCommand, parseDoctorSaid } from "./intent.js";
-import { newPlan, addTests, currentIndex, route, planText } from "./plan.js";
-import { readPrescription, checkMedicines, counterFor, aiKeySet } from "./prescription.js";
+import { matchDepartment, detectLanguage, parseDoctorSaid } from "./intent.js";
+import { newPlan, addTests, currentIndex, planText } from "./plan.js";
+import { checkMedicines, counterFor } from "./prescription.js";
 import { loadNotices, addNotice, removeNotice } from "./staff.js";
-import { h, art, button, answerButtons, headline, tag, dock, sideButton, journeyBar, caption, setCaption, micButton, toast, confetti, buzz } from "./ui.js";
+import { h, art, button, answerButtons, headline, tag, dock, sideButton, journeyBar, caption, setCaption, patientCaption, micButton, toast, confetti, buzz } from "./ui.js";
 import * as A from "./art.js";
 import { ICON } from "./art.js";
 
@@ -21,16 +24,10 @@ const state = {
   dept: null,
   plan: [],
   fails: 0,
-  againTaps: 0,
   heard: "",
-  switchedLang: false,
-  rx: null,
   meds: null,
-  medChecked: false,
-  forcedStop: null,
   greeted: false,
   notices: [],
-  pendingSay: null,
   listenCtx: null,
 };
 let H = null;  // hospital.json
@@ -41,45 +38,33 @@ let root, cap; // phone element, current caption element
 try { const saved = localStorage.getItem("bolo.lang"); if (saved) state.lang = saved; } catch { /* ignore */ }
 
 // ---------------------------------------------------------------- helpers
-const tr = (obj) => pick(obj, state.lang);
-const T = (key, params) => t(key, params, state.lang);
 const place = (id) => H.places[id];
-
-function labelText(label, lang = state.lang) {
-  if (!label) return "";
-  const [kind, n] = label;
-  return t("label." + kind, { n }, lang);
-}
+const EN_SHORT = { registration: "Registration", pharmacy: "Medicines", lab: "Blood test", xray: "X-ray" };
+const nameEn = (id) => EN_SHORT[id] || place(id).name.en;           // on-screen name (English, as in Figma)
+const nameIn = (id, lang) => pick(place(id).name, lang);            // spoken name
 
 function pharmacyCounter() {
   if (state.meds) return state.meds.mainCounter;
   return counterFor(place("pharmacy").label[1], state.notices);
 }
-
-function labelFor(id, lang = state.lang) {
-  if (id === "pharmacy") return labelText(["counter", pharmacyCounter()], lang);
-  return labelText(place(id).label, lang);
+function labelEn(id) {
+  if (id === "pharmacy") return "Counter " + pharmacyCounter();
+  const [kind, n] = place(id).label;
+  return (kind === "room" ? "Room " : "Counter ") + n;
 }
-
-// Turn special step params into per-language text.
-function resolveParams(params = {}) {
-  const out = {};
-  for (const [k, v] of Object.entries(params)) {
-    if (v && typeof v === "object" && "_side" in v) out[k] = (lang) => t("side." + v._side, {}, lang);
-    else if (v && typeof v === "object" && "_lm" in v) out[k] = (lang) => t("lm." + v._lm, {}, lang);
-    else if (v && typeof v === "object" && "_label" in v) out[k] = (lang) => labelText(v._label, lang);
-    else out[k] = v;
-  }
-  return out;
+function labelIn(id, lang) {
+  if (id === "pharmacy") return t("label.counter", { n: pharmacyCounter() }, lang);
+  const [kind, n] = place(id).label;
+  return t("label." + kind, { n }, lang);
 }
+const ORD_HI = { 1: "पहली", 2: "दूसरी", 3: "तीसरी", 4: "चौथी" };
 
-// Speak a line in the current language and show it as a caption.
+// Speak a caption line in the chosen language and show it next to the mascot.
 // If the phone has no voice for this language, it speaks the English line instead.
 function say(key, params = {}) {
   const text = t(key, params, state.lang);
-  const en = t(key, params, "en");
   setCaption(cap, text);
-  return speak(text, speechCode(state.lang), { text: en, code: "en-IN" });
+  return speak(text, speechCode(state.lang), { text: t(key, params, "en"), code: "en-IN" });
 }
 
 // ---------------------------------------------------------------- router
@@ -105,32 +90,23 @@ function render(isBack) {
   root.querySelector(".screen")?.remove();
   root.append(el);
   if (name !== "listening") stopListening();
-  if (state.pendingSay) {
-    const [key, p] = state.pendingSay;
-    state.pendingSay = null;
-    say(key, p);
-  } else if (screen.onEnter) {
-    screen.onEnter();
-  }
+  if (screen.onEnter) screen.onEnter();
 }
 
-// Shared screen frame: top bar (back, title, right slot), content, bottom.
-// Screens put CAP in their content where the spoken caption should sit.
+// Shared frame: header (back + title or journey), body, footer.
+// Screens put CAP where the caption sits.
 const CAP = Symbol("caption");
 function frame(s, isBack) {
-  const backBtn = h("button", { class: "round back", "aria-label": "Back", onclick: back, html: ICON.back });
-  if (history.length <= 1 || s.noBack) backBtn.hidden = true;
-  const showTop = !s.noTop;
-
+  const backBtn = h("button", { class: "back", "aria-label": "Back", onclick: back, html: ICON.back });
+  const header = s.header === false ? null : h("div", { class: "header" },
+    s.noBack ? null : backBtn,
+    s.title ? h("div", { class: "top-title" }, s.title) : null,
+    s.right || null);
   cap = caption();
-  const content = (s.content || []).map((c) => (c === CAP ? cap : c));
-  if (!s.noCaption && !(s.content || []).includes(CAP)) content.push(cap);
-  const el = h("section", { class: `screen ${s.tint ? "tint-" + s.tint : ""} ${isBack ? "back-anim" : ""}` },
-    showTop ? h("div", { class: "topbar" }, backBtn,
-      s.title ? h("div", { class: "top-title" }, s.title) : null,
-      h("div", { class: "top-right" }, ...(s.right ? [].concat(s.right) : []))) : null,
-    h("div", { class: "content" }, ...content),
-    s.bottom && s.bottom.length ? h("div", { class: "bottom" }, ...s.bottom) : null);
+  const body = (s.content || []).map((c) => (c === CAP ? cap : c));
+  const el = h("section", { class: `screen bg-${s.bg || "peri"} ${isBack ? "back-anim" : ""}` },
+    header, ...body, h("div", { class: "flex" }), ...(s.bottom || []).map((c) => (c === CAP ? cap : c)), s.dock || null);
+  if (s.dock) el.classList.add("has-dock");
 
   // Swipe from the left edge to go back.
   let sx = null;
@@ -139,89 +115,72 @@ function frame(s, isBack) {
   return el;
 }
 
-// Long press helper (Home: press the hospital card to change language).
 function longPress(el, ms, fn) {
   let timer = null;
   el.addEventListener("pointerdown", () => { el.classList.add("pressing"); timer = setTimeout(() => { buzz(60); fn(); }, ms); });
   ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, () => { el.classList.remove("pressing"); clearTimeout(timer); }));
 }
 
-// ---------------------------------------------------------------- art per place / step
+// ---------------------------------------------------------------- art per place
 const STOP_KIND = { registration: "reg", cardiology: "heart", lab: "blood", pharmacy: "med" };
-const TONE = { aqua: "cyan", sky: "cyan", pink: "pink", yellow: "peri", lavender: "peri" };
-
-function placeIcon(id) {
+function stopIcon(id) {
   const kind = STOP_KIND[id];
-  if (kind) return h("span", { class: "ic", "aria-hidden": "true", html: A.stopIcon(kind) });
-  return h("span", { class: "ic emoji", "aria-hidden": "true" }, place(id).icon);
+  if (kind) return h("span", { class: "stop-ic", "aria-hidden": "true", html: A.stopIcon(kind) });
+  return h("span", { class: "stop-ic emoji", "aria-hidden": "true" }, place(id).icon);
 }
-
 function deptArt(id) {
   if (id === "orthopaedics") return A.boneArt();
   if (id === "dermatology") return A.handArt();
   return A.doctorArt(id === "cardiology" ? "heart" : place(id).icon);
 }
 
-function stepArt(step, stop) {
-  const side = step.params && step.params.side ? step.params.side._side : "right";
-  const floor = step.params && step.params.floor != null ? step.params.floor : place(stop.id).floor;
-  const wc = state.wheelchair;
-  switch (step.key) {
-    case "t.enter_gate": return A.hospitalArt();
-    case "t.go_lift": case "t.lift_down": return A.liftArt(wc, side);
-    case "t.lift_to": return A.stairsLiftArt(wc, floor);
-    case "t.stairs_to": case "t.stairs_down": case "t.front_steps": return A.stairsLiftArt(false, floor || 1);
-    case "t.ramp_gate": case "t.cross_ramp": return A.liftArt(true, "right");
-    case "t.find": if (place(stop.id).kind === "doctor") return A.doctorDoorArt(String(place(stop.id).label[1])); return A.walkArt(side, wc);
-    default: return A.walkArt(side, wc);
-  }
-}
-
 // ---------------------------------------------------------------- journey logic
-function stopIndex() {
-  if (state.forcedStop) {
-    const i = state.plan.findIndex((s) => s.id === state.forcedStop);
-    if (i !== -1 && state.plan[i].status !== "done") return i;
-    state.forcedStop = null;
-  }
-  return currentIndex(state.plan);
-}
-
-function previousPlaceId() {
-  const done = state.plan.filter((s) => s.status === "done");
-  return done.length ? done[done.length - 1].id : "gate";
-}
-
-function currentSteps() {
-  const stop = state.plan[stopIndex()];
-  const labelOverride = stop.id === "pharmacy" ? ["counter", pharmacyCounter()] : null;
-  return route(H.places, previousPlaceId(), stop.id, state.wheelchair, labelOverride);
-}
-
-function stepText(step, lang = state.lang) {
-  return t(step.key, resolveParams(step.params), lang);
-}
-
-function nextStop() {
-  state.againTaps = 0;
-  const i = stopIndex();
-  if (i >= state.plan.length) return go("alldone");
-  const stop = state.plan[i];
-  if (stop.id === "pharmacy" && !state.medChecked) return go("medcheck");
-  go("walk", { step: 0 });
-}
+const stopIndex = () => currentIndex(state.plan);
+const currentStop = () => state.plan[stopIndex()];
 
 function markCurrentDone() {
-  const i = stopIndex();
-  if (state.plan[i]) state.plan[i].status = "done";
-  state.forcedStop = null;
+  const s = currentStop();
+  if (s) s.status = "done";
 }
 
 function startPlan(dept) {
   state.dept = dept;
   state.plan = newPlan(dept);
-  state.rx = null; state.meds = null; state.medChecked = false; state.fails = 0;
+  state.meds = null; state.fails = 0;
   go("plan");
+}
+
+// What to do after a stop is done, following the Figma flow.
+function nextStop() {
+  const s = currentStop();
+  if (!s) return go("alldone");
+  const kind = place(s.id).kind;
+  if (kind === "registration" || kind === "doctor") return go("walk");
+  if (kind === "lab") return go("arrived");                 // 11 → 12
+  return go("medcheck");                                    // 12 → 13
+}
+
+// One walk screen per stop, as in the design.
+function walkCopy() {
+  const s = currentStop();
+  const p = place(s.id);
+  const wc = state.wheelchair;
+  if (p.kind === "registration") {
+    return wc
+      ? { a: "Ramp to the lift,", b: "turn right", key: "c_walk_ramp", params: {}, art: A.liftArt(true, "right"), ok: "I see it" }
+      : { a: "Go to the lift,", b: "turn right", key: "c_walk_lift", params: {}, art: A.liftArt(false, "right"), ok: "I see it" };
+  }
+  if (p.floor > 0) {
+    const n = p.floor;
+    const params = { n, o: ORD_HI[n] || String(n) };
+    return wc
+      ? { a: "Cross the ramp,", b: `lift to floor ${n}`, key: "c_walk_floor_wc", params, art: A.stairsLiftArt(true, n), ok: "Reached" }
+      : { a: "Take the lift to", b: `floor ${n}`, key: "c_walk_floor", params, art: A.stairsLiftArt(false, n), ok: "Reached" };
+  }
+  const side = p.side;
+  return { a: "Walk to", b: labelEn(s.id), key: "c_walk_ground",
+    params: { label: (lang) => labelIn(s.id, lang), side: (lang) => t("side." + side, {}, lang) },
+    art: A.walkArt(side, wc), ok: "Reached" };
 }
 
 // ---------------------------------------------------------------- voice handling
@@ -229,16 +188,13 @@ function failed(ctx) {
   state.fails += 1;
   if (state.fails >= 2) {
     state.fails = 0;
-    state.pendingSay = null;
-    go("tiles", { ctx, noisy: true }, { replace: history[history.length - 1].name === "listening" });
-  } else {
-    state.pendingSay = ["not_heard", {}];
-    if (history[history.length - 1].name === "listening") back();
-    else render(false);
+    return go("tiles", { ctx, noisy: true }, { replace: true });
   }
+  back();
+  say("c_heard_not");
 }
 
-async function handleHeard(ctx, alternatives) {
+function handleHeard(ctx, alternatives) {
   const heard = alternatives[0]?.text || "";
   if (!heard) return failed(ctx);
 
@@ -249,8 +205,7 @@ async function handleHeard(ctx, alternatives) {
   }
 
   // Reply in the language the person mostly spoke.
-  const spoken = detectLanguage(heard, state.lang);
-  if (spoken !== state.lang) { state.lang = spoken; state.switchedLang = true; }
+  state.lang = detectLanguage(heard, state.lang);
 
   if (ctx === "home") {
     const r = matchDepartment(alternatives, H.intents);
@@ -264,32 +219,30 @@ async function handleHeard(ctx, alternatives) {
     const r = parseDoctorSaid(heard, H);
     if (!r.tests.length && !r.medicines) return failed(ctx);
     state.fails = 0;
-    state.heard = heard;
-    state.rx = { demo: false, fromVoice: true, tests: r.tests, medicines: [] };
-    return go("rxcheck", {}, { replace: true });
-  }
-
-  if (ctx === "walk") {
-    const cmd = matchCommand(heard, H.commands);
-    if (cmd === "next") { history.pop(); return seeIt(); }
-    if (cmd === "repeat") { state.pendingSay = null; back(); return; }
-    return failed(ctx);
+    return applyDoctor(r.tests, { replace: true });
   }
 }
 
 function startListening(ctx) {
   if (!canListen) {
-    toast(root, T("no_voice"));
+    toast(root, t("no_voice", {}, state.lang));
     return go("tiles", { ctx, noisy: false });
   }
   go("listening", { ctx });
 }
 
+function applyDoctor(tests, opts = {}) {
+  state.plan.forEach((s) => { s.isNew = false; });
+  state.plan = addTests(state.plan, tests);
+  go("plan", { updated: true }, opts);
+}
+
 // Test hook: window.bolo.hear("mujhe heart ke doctor ko dikhana hai")
 window.bolo = {
   hear(text, confidence = 0.9) {
-    const ctx = state.listenCtx || "home";
+    const ctx = state.listenCtx || (history[history.length - 1]?.name === "rx" ? "doctor" : "home");
     stopListening();
+    if (history[history.length - 1]?.name !== "listening") history.push({ name: "listening", params: { ctx } });
     handleHeard(ctx, [{ text, confidence }]);
   },
   state,
@@ -297,7 +250,7 @@ window.bolo = {
 
 // ---------------------------------------------------------------- screens
 const SCREENS = {
-  // 1. Language
+  // 01 · Language
   language() {
     const grid = h("div", { class: "lang-grid" });
     LANGS.forEach((l) => {
@@ -310,88 +263,80 @@ const SCREENS = {
           try { localStorage.setItem("bolo.lang", l.code); } catch { /* ignore */ }
           grid.querySelectorAll(".lang-tile").forEach((x) => x.classList.toggle("sel", x === tile));
           say("greet");
-          setTimeout(() => {
-            if (history.length > 1) back();
-            else go("home", {}, { replace: true });
-          }, 1100);
+          setTimeout(() => { if (history.length > 1) back(); else go("home", {}, { replace: true }); }, 1100);
         },
-      }, h("span", {}, t("lang_name", {}, l.code)),
-      h("span", { class: "foot" }, t("listen", {}, l.code), h("span", { class: "spk", html: ICON.speaker })));
+      }, h("span", { class: "lang-name" }, t("lang_name", {}, l.code)),
+      h("span", { class: "listen" }, "Listen", h("span", { class: "play", html: ICON.speaker })));
       grid.append(tile);
     });
     return {
-      noTop: history.length <= 1,
+      header: history.length > 1 ? undefined : false,
       content: [
-        h("h1", { class: "headline" }, "Choose ", h("b", {}, "your language")),
-        h("p", { class: "sub", style: "margin-top:-8px" }, "Tap one. Bolo will speak it."),
+        h("div", { style: "height:8px" }),
+        headline("Choose", "your language", "h36"),
+        h("p", { class: "sub" }, "Tap one. Bolo will speak it."),
         art(A.languageArt(), "art lang"),
         CAP,
-        grid,
       ],
-      bottom: [h("div", { class: "links" }, h("button", { class: "link", onclick: () => go("staff") }, "Staff view"))],
-      onEnter() { setCaption(cap, T("lang_title") + "?"); },
+      bottom: [grid],
+      onEnter() { setCaption(cap, t("c_lang", {}, state.lang)); },
     };
   },
 
-  // 2. Home
+  // 02 · Home
   home() {
-    const hosp = h("button", { class: "hosp", "aria-label": T("you_at") + " " + tr(H.name) + ". Long press to change language" },
+    const hosp = h("button", { class: "hosp", "aria-label": "You are at " + H.name.en + ". Long press to change language" },
       h("span", { class: "pin", html: ICON.pin }),
-      h("span", {}, h("small", {}, T("you_at")), h("strong", {}, tr(H.name))));
+      h("span", { class: "hosp-text" }, h("small", {}, "You are at"), h("strong", {}, H.shortName || H.name.en)));
     longPress(hosp, 700, () => go("language"));
-    const wc = sideButton({ side: "l", tone: "blue", markup: A.wheelchairChip(), label: T("wheelchair"), pressed: state.wheelchair, onClick: (b) => {
+    const wc = sideButton({ side: "l", tone: "blue", markup: A.wheelchairChip(), label: "Wheelchair", pressed: state.wheelchair, onClick: (b) => {
       state.wheelchair = !state.wheelchair; b.setAttribute("aria-pressed", String(state.wheelchair));
-      if (state.wheelchair) say("step_free"); else setCaption(cap, T("home_sub"));
+      if (state.wheelchair) say("step_free"); else setCaption(cap, t("c_home", {}, state.lang));
     } });
-    const fam = sideButton({ side: "r", tone: "cyan", markup: A.familyChip(), label: T("family"), pressed: state.family, onClick: (b) => {
+    const fam = sideButton({ side: "r", tone: "cyan", markup: A.familyChip(), label: "Family", pressed: state.family, onClick: (b) => {
       state.family = !state.family; b.setAttribute("aria-pressed", String(state.family));
     } });
     return {
-      noTop: true,
+      header: false,
       content: [
         hosp,
+        h("div", { style: "height:4px" }),
         art(A.hospitalArt(), "art home"),
-        headline(T("home_title").replace(/\s*🙏\s*/u, "") + ",", state.lang === "en" ? T("home_sub").replace(/^W/, "w") : T("home_sub")),
+        h("div", { style: "height:14px" }),
+        headline("Namaste,\nwhere do you", "need to go?", "h34"),
+        h("div", { style: "height:12px" }),
         CAP,
-        h("div", { class: "home-row" },
-          aiKeySet() ? h("span") : h("span", { class: "ai-note" }, T("ai_off")),
-          h("button", { class: "link", onclick: () => { buzz(); go("tiles", { ctx: "home" }); } }, T("tap_instead"))),
-        h("div", { class: "grow" }),
       ],
-      bottom: [dock({ mic: micButton({ label: T("hold_speak"), onStart: () => startListening("home") }), label: T("hold_speak"), left: wc, right: fam })],
+      dock: dock({ mic: micButton({ label: "Hold and speak", onStart: () => startListening("home") }), label: "Hold and speak", left: wc, right: fam }),
       onEnter() {
-        if (!state.greeted) { state.greeted = true; say("home_spoken"); }
-        else setCaption(cap, T("home_sub"));
+        if (!state.greeted) { state.greeted = true; say("c_home"); }
+        else setCaption(cap, t("c_home", {}, state.lang));
       },
     };
   },
 
-  // 3. Listening
+  // 03 · Listening
   listening({ ctx }) {
-    const live = h("p", {}, "…");
+    const bubble = patientCaption("…");
     const stop = () => stopListening();
-    const mic = micButton({ label: T("listening"), onStart: stop, onStop: stop });
-    mic.classList.add("listening");
-    const title = ctx === "doctor" ? headline(T("tell_title")) : ctx === "staff" ? headline(T("staff_hint")) : headline(T("listening_h"));
+    const mic = micButton({ label: "Release to send", onStart: stop, onStop: stop, listening: true });
     return {
-      noCaption: true,
       content: [
+        h("div", { style: "height:8px" }),
         art(A.listenArt(), "art listen"),
-        title,
-        h("div", { class: "live" }, live, h("span", { class: "mini", html: ICON.mic })),
+        h("div", { style: "height:12px" }),
+        ctx === "doctor" ? headline("What did the", "doctor say?", "h34") : headline("I am", "listening…", "h34"),
+        h("div", { style: "height:14px" }),
+        bubble,
       ],
-      bottom: [dock({ mic, label: T("release_send") })],
+      dock: dock({ mic, label: "Release to send" }),
       async onEnter() {
         state.listenCtx = ctx;
-        const res = await listen(speechCode(state.lang), { onInterim: (txt) => { live.textContent = "“" + txt + "”"; } });
+        const res = await listen(speechCode(state.lang), { onInterim: (txt) => { bubble.querySelector("p").textContent = "“" + txt + "”"; } });
         if (history[history.length - 1].name !== "listening") return; // left the screen already
         state.listenCtx = null;
-        if (res.error === "not-allowed" || res.error === "service-not-allowed" || res.error === "unsupported" || res.error === "start-failed") {
-          toast(root, T("mic_blocked"));
-          return go("tiles", { ctx, noisy: false }, { replace: true });
-        }
-        if (res.error === "network") {
-          toast(root, T("no_voice"));
+        if (["not-allowed", "service-not-allowed", "unsupported", "start-failed", "network"].includes(res.error)) {
+          toast(root, t(res.error === "network" ? "no_voice" : "mic_blocked", {}, state.lang));
           return go("tiles", { ctx, noisy: false }, { replace: true });
         }
         handleHeard(ctx, res.alternatives);
@@ -399,402 +344,294 @@ const SCREENS = {
     };
   },
 
-  // 4. Confirm (read-back before acting)
+  // 04 · Confirm (read-back before acting)
   confirm({ dept }) {
-    const p = place(dept);
+    const [a, ...rest] = nameEn(dept).split(" ");
     return {
+      bg: "blue",
       content: [
-        h("div", { class: "card c-blue" },
-          h("div", { class: "tags" }, tag(T("you_said")), state.switchedLang ? tag(T("lang_name"), "pink") : null),
-          art(deptArt(dept))),
-        h("div", { class: "after-card" }, headline(tr(p.name) + "?")),
+        h("div", { style: "height:14px" }),
+        h("div", { class: "card hero c-blue" },
+          h("div", { class: "tags" }, tag("You said")),
+          art(deptArt(dept), "art a230 bottom")),
+        h("div", { style: "height:20px" }),
+        headline(rest.length ? a : "", (rest.length ? rest.join(" ") : a) + "?", "h34"),
+        h("div", { style: "height:10px" }),
         CAP,
       ],
       bottom: answerButtons({
-        yesLabel: T("yes"), againLabel: T("say_again"),
-        onYes: () => { state.switchedLang = false; startPlan(dept); },
+        yesLabel: "Yes", againLabel: "Say again",
+        onYes: () => startPlan(dept),
         onAgain: () => go("listening", { ctx: "home" }, { replace: true }),
       }),
-      onEnter() {
-        say("confirm_spoken", { place: p.name });
-        if (state.heard) setCaption(cap, T("you_said") + ": “" + state.heard + "”");
-      },
+      onEnter() { say("c_confirm", { place: (lang) => nameIn(dept, lang) }); },
     };
   },
 
-  // 5 & 11. Your plan / Plan updated
+  // 05 · Your plan  /  11 · Plan updated
   plan({ updated } = {}) {
-    const list = h("div", { class: "plan" });
+    const list = h("div", { class: "plan" + (state.plan.length > 3 ? " compact" : "") });
     const cur = stopIndex();
     state.plan.forEach((s, i) => {
+      const p = place(s.id);
       const done = s.status === "done";
       const now = i === cur;
-      const tags = h("span", { class: "tags" });
-      if (done) tags.append(tag(T("done"), "cyan"));
-      else if (s.isNew && updated) tags.append(tag(T("new_tag"), "pink"));
-      if (!done) {
-        tags.append(tag(labelFor(s.id), now ? "" : "peri"));
-        const fl = place(s.id).floor;
-        if (fl > 0 && place(s.id).kind === "doctor") tags.append(tag(T("floor_n", { n: fl }), now ? "" : "peri"));
+      const tone = now ? "" : "peri";
+      const tags = h("div", { class: "tags" });
+      if (done) tags.append(tag("Done", "cyan"));
+      else {
+        if (s.isNew && updated) tags.append(tag("New", "pink"));
+        if (p.kind === "registration") tags.append(tag("Get your slip", tone));
+        else tags.append(tag(labelEn(s.id), tone));
+        if (p.kind === "doctor" && p.floor > 0) tags.append(tag("Floor " + p.floor, tone));
       }
-      list.append(h("div", { class: `plan-card ${done ? "done" : ""} ${now ? "now" + (updated ? " peri" : "") : ""}` },
-        placeIcon(s.id),
-        h("span", { class: "txt" }, h("span", { class: "name" }, tr(place(s.id).short || place(s.id).name)), tags),
-        h("span", { class: "num", html: done ? ICON.check : "" }, done ? null : String(i + 1))));
+      const cls = done ? "done" : now ? (updated ? "now peri" : "now aqua") : "";
+      list.append(h("div", { class: "plan-card " + cls },
+        h("span", { class: "plan-ic" }, stopIcon(s.id)),
+        h("div", { class: "plan-txt" }, h("p", { class: "plan-name" }, nameEn(s.id)), tags),
+        h("span", { class: "plan-num", html: done ? ICON.check : "" }, done ? null : String(i + 1))));
     });
-    const todo = state.plan.filter((s) => s.status !== "done");
-    const joined = (lang) => todo.map((s) => pick(place(s.id).name, lang)).join(", " + t("then", {}, lang) + " ");
+    const added = state.plan.filter((s) => s.isNew);
+    const todo = state.plan.filter((s) => s.status !== "done").length;
     return {
-      title: T("plan_title"),
+      title: "Your plan",
       content: [
-        headline(updated ? T("new_added") : T("stops_today", { n: todo.length })),
+        h("div", { style: "height:18px" }),
+        updated ? headline("New step", "added", "h32") : headline(`${todo} stops`, "for today", "h32"),
+        h("div", { style: "height:16px" }),
         list,
-        CAP,
       ],
       bottom: [
-        state.family ? button(T("send_family"), "send", "white", sharePlan) : null,
-        button(T("lets_go"), "arrow", "dark", nextStop),
+        CAP,
+        h("div", { style: "height:14px" }),
+        state.family && !updated ? h("div", { class: "pair" }, button("Send plan to family", "send", "white", sharePlan)) : null,
+        button("Let's go", "arrow", "dark", nextStop),
       ],
       onEnter() {
-        if (updated) {
-          const added = state.plan.filter((s) => s.isNew).map((s) => s.id);
-          if (added.length) return say("plan_updated_spoken", { place: (lang) => added.map((id) => pick(place(id).name, lang)).join(", ") });
-        }
-        say("plan_spoken", { list: joined });
+        if (updated && added.length) return say("c_plan_new", { test: (lang) => added.map((s) => nameIn(s.id, lang)).join(", ") });
+        if (updated) return say("c_plan_meds");
+        say("c_plan");
       },
     };
   },
 
-  // 6 & 8. Walk: one spoken step at a time
-  walk({ step = 0 }) {
-    const steps = currentSteps();
-    const i = Math.min(step, steps.length - 1);
-    const s = steps[i];
-    const stop = state.plan[stopIndex()];
-    const p = place(stop.id);
-    const wcBtn = h("button", { class: "round" + (state.wheelchair ? " on" : ""), "aria-pressed": String(state.wheelchair), "aria-label": T("wheelchair"), html: ICON.wheel, onclick: () => {
-      state.wheelchair = !state.wheelchair; buzz();
-      toast(root, state.wheelchair ? T("step_free") : T("wheelchair") + " ✕");
-      go("walk", { step: 0 }, { replace: true });
-    } });
-    const notice = stop.id === "pharmacy" ? activeNotice() : null;
+  // 06 / 06b / 08 / 08b · Walk
+  walk() {
+    const s = currentStop();
+    const c = walkCopy();
     return {
-      right: [wcBtn, journeyBar(state.plan, stopIndex())],
+      right: journeyBar(state.plan, stopIndex()),
       content: [
-        h("div", { class: "card walk c-peri" },
-          h("div", { class: "tags" }, tag(T("next_stop", { place: tr(p.short || p.name) })),
-            state.wheelchair ? tag(T("step_free"), "pink") : tag(T("step_n", { i: i + 1, n: steps.length }), "peri")),
-          art(stepArt(s, stop))),
-        h("div", { class: "after-card" }, headline(stepText(s), null, "sm")),
+        h("div", { style: "height:14px" }),
+        h("div", { class: "card route" },
+          h("div", { class: "tags" }, tag("Next: " + nameEn(s.id)), state.wheelchair ? tag("Step-free route", "pink") : null),
+          art(c.art, "art a230")),
+        h("div", { style: "height:20px" }),
+        headline(c.a, c.b, "h32"),
+        h("div", { style: "height:10px" }),
         CAP,
-        notice ? h("div", { class: "notice-bar" }, "📢 " + notice.text) : null,
       ],
-      bottom: [
-        ...answerButtons({
-          yesLabel: T("i_see_it"), againLabel: T("say_again"),
-          onYes: () => seeIt(),
-          onAgain: () => {
-            state.againTaps += 1;
-            if (state.againTaps >= 2) { state.againTaps = 0; return go("tiles", { ctx: "journey" }); }
-            say(s.key, resolveParams(s.params));
-          },
-        }),
-        h("div", { class: "links" },
-          h("button", { class: "link", onclick: () => startListening("walk"), html: ICON.mic }, T("hold_speak")),
-          h("button", { class: "link", onclick: () => go("tiles", { ctx: "journey" }), html: ICON.help }, T("help"))),
-      ],
-      onEnter() { say(s.key, resolveParams(s.params)); },
+      bottom: answerButtons({
+        yesLabel: c.ok, againLabel: "Say again",
+        onYes: () => go("arrived"),
+        onAgain: () => say(c.key, c.params),
+      }),
+      onEnter() { say(c.key, c.params); },
     };
   },
 
-  // 7, 9, 12 + pharmacy. Arrived
+  // 07 · 09 · 12 · Arrived
   arrived() {
-    const stop = state.plan[stopIndex()];
-    const p = place(stop.id);
-    const label = labelFor(stop.id);
-    const time = H.reportTime;
-    let tone, tint = null, picture, title, tags, action, extraKey, extraParams = {};
+    const s = currentStop();
+    const p = place(s.id);
+    let tone, bg, picture, title, details, action, key, params = {};
     if (p.kind === "registration") {
-      tone = "cyan"; tint = "cyan"; picture = A.tickArt();
-      title = tr(p.name); tags = [tag(T("reg_extra").replace(/[.।]$/, ""))];
-      extraKey = "reg_extra";
-      action = button(T("done"), "check", "dark", () => { markCurrentDone(); nextStop(); });
+      tone = "cyan"; bg = "cyan"; picture = A.tickArt(); title = ["Registration", "counter"];
+      details = [tag("Get your slip here")]; key = "c_arr_reg";
+      action = button("Done", "check", "dark", () => { markCurrentDone(); nextStop(); });
     } else if (p.kind === "doctor") {
-      tone = "blue"; picture = A.doctorDoorArt(String(p.label[1]));
-      title = label; tags = [p.floor > 0 ? tag(T("floor_n", { n: p.floor })) : null, tag(T("wait_name"))];
-      extraKey = "doc_extra";
-      action = button(T("done_doctor"), "check", "dark", () => { markCurrentDone(); go("rx"); });
-    } else if (p.kind === "lab") {
-      tone = "pink"; tint = "pink"; picture = A.testTubeArt();
-      title = tr(p.name) + ", " + label; tags = [tag(T("report_at", { time }))];
-      extraKey = "lab_extra"; extraParams = { time };
-      action = button(T("done"), "check", "dark", () => { markCurrentDone(); nextStop(); });
+      tone = "blue"; bg = "peri"; picture = A.doctorDoorArt(String(p.label[1])); title = [labelEn(s.id)];
+      details = [p.floor > 0 ? tag("Floor " + p.floor) : null, tag("Wait for your name")];
+      key = "c_arr_doc"; params = { room: (lang) => labelIn(s.id, lang) };
+      action = button("Done with doctor", "check", "dark", () => { markCurrentDone(); go("rx"); });
     } else {
-      tone = "peri"; picture = A.medicineArt();
-      title = label; tags = [tag(T("pharm_extra").replace(/[.।]$/, ""))];
-      extraKey = "pharm_extra";
-      action = button(T("done"), "check", "dark", () => { markCurrentDone(); nextStop(); });
+      tone = "pink"; bg = "pink"; picture = A.testTubeArt(); title = [nameEn(s.id) + ",", labelEn(s.id)];
+      details = [tag("🔔 Report at " + H.reportTime)];
+      key = "c_arr_lab"; params = { time: (lang) => (lang === "en" ? H.reportTime : H.reportTime.replace(/\s*PM$/i, "")) };
+      action = button("Done", "check", "dark", () => { markCurrentDone(); nextStop(); });
     }
     return {
-      tint,
+      bg,
       right: journeyBar(state.plan, stopIndex()),
       content: [
+        h("div", { style: "height:14px" }),
         h("div", { class: `card arrive c-${tone}` },
-          h("div", { class: "tags" }, tag("✓ " + T("youre_here"))),
-          art(picture),
-          h("h2", {}, title),
-          h("div", { class: "tags" }, ...tags)),
+          h("div", { class: "tags" }, tag("✓ You're here")),
+          art(picture, "art a220"),
+          h("h2", { class: "arrive-title" }, ...title.map((x, i) => (i ? [h("br"), x] : x)).flat()),
+          h("div", { class: "tags" }, ...details)),
+        h("div", { style: "height:16px" }),
         CAP,
       ],
       bottom: [action],
-      onEnter() {
-        buzz([40, 60, 40]);
-        say("arrived_spoken", { place: p.name, extra: (lang) => t(extraKey, extraParams, lang) });
-      },
+      onEnter() { buzz([40, 60, 40]); say(key, params); },
     };
   },
 
-  // 10. Tell Bolo what the doctor said (voice first). Photo and sample at the sides.
+  // 10 · What did the doctor say?
   rx() {
-    const input = h("input", { type: "file", accept: "image/*", capture: "environment", class: "sr-only", onchange: (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (f) go("reading", { file: f });
-    } });
-    const photo = sideButton({ side: "l", tone: "blue", markup: ICON.camera, isIcon: true, label: T("photo"), onClick: () => input.click() });
-    const sample = sideButton({ side: "r", tone: "dark", markup: "℞", isIcon: true, label: T("sample"), onClick: () => go("reading", { file: null }) });
     return {
       right: journeyBar(state.plan, stopIndex()),
       content: [
-        headline(T("tell_title")),
-        h("div", { class: "card c-white", style: "margin-bottom:16px" }, art(A.doctorTalkArt())),
+        h("div", { style: "height:14px" }),
+        headline("What did the", "doctor say?", "h32"),
+        h("div", { style: "height:14px" }),
+        h("div", { class: "card talk" }, art(A.doctorTalkArt(), "art a150")),
+        h("div", { style: "height:14px" }),
         CAP,
-        aiKeySet() ? null : h("span", { class: "ai-note" }, T("ai_off")),
-        input,
       ],
-      bottom: [dock({ mic: micButton({ label: T("hold_speak"), onStart: () => startListening("doctor") }), label: T("hold_speak"), left: photo, right: sample })],
-      onEnter() { say("rx_spoken"); },
+      dock: dock({ mic: micButton({ label: "Hold and speak", onStart: () => startListening("doctor") }), label: "Hold and speak" }),
+      onEnter() { say("c_tell"); },
     };
   },
 
-  reading({ file }) {
-    const url = file ? URL.createObjectURL(file) : null;
-    return {
-      content: [
-        url ? h("img", { class: "photo-thumb", src: url, alt: "" }) : h("div", { class: "card c-white" }, art(A.paperArt())),
-        h("div", { class: "spinner", role: "progressbar", "aria-label": T("rx_reading") }),
-        headline(T("rx_reading"), null, "center"),
-        CAP,
-      ],
-      bottom: [],
-      async onEnter() {
-        setCaption(cap, T("rx_reading"));
-        const result = await readPrescription(file, state.dept, P);
-        if (history[history.length - 1].name !== "reading") return;
-        state.rx = result;
-        go("rxcheck", {}, { replace: true });
-      },
-    };
-  },
-
-  // Read-back of the prescription (safety step)
-  rxcheck() {
-    const rx = state.rx;
-    const medNames = rx.medicines.map((id) => (P.medicines.find((m) => m.id === id) || { name: id }).name);
-    const row = (iconMarkup, text, right) => h("li", {}, h("span", { class: "l" }, h("span", { html: iconMarkup }), text), right || null);
-    const list = h("ul", { class: "med-list" },
-      ...rx.tests.map((id) => row(A.stopIcon(STOP_KIND[id] || "blood"), tr(place(id).name), tag(T("rx_tests"), "cyan"))),
-      ...medNames.map((n) => row(A.stopIcon("med"), n, tag(T("rx_meds"), "peri"))),
-      rx.fromVoice && state.heard ? h("li", {}, "“" + state.heard + "”") : null);
-    return {
-      content: [
-        headline(T("rx_check_title")),
-        rx.demo ? h("div", { class: "tags", style: "margin-bottom:8px" }, tag(T("rx_demo"), "pink")) : null,
-        list,
-        CAP,
-        medNames.length ? h("p", { class: "sub" }, T("check_pharmacist")) : null,
-      ],
-      bottom: answerButtons({
-        yesLabel: T("yes"), againLabel: T("say_again"),
-        onYes: () => applyRx(),
-        onAgain: () => (rx.fromVoice ? go("listening", { ctx: "doctor" }, { replace: true }) : sayRx()),
-      }),
-      onEnter() { sayRx(); },
-    };
-
-    function sayRx() {
-      if (medNames.length) return say("rx_check_spoken", { list: medNames.join(", ") });
-      const words = (lang) => [...rx.tests.map((id) => pick(place(id).name, lang)), pick(place("pharmacy").name, lang)].join(", ");
-      say("confirm_spoken", { place: words });
-    }
-  },
-
-  // 13. Medicine check
+  // 13 · Medicine check
   medcheck() {
-    const m = state.meds;
     const counter = pharmacyCounter();
-    const notice = activeNotice();
-    const outside = m ? m.items.filter((it) => !it.inStock) : [];
-    const topTags = m
-      ? [tag("✓ " + T("available") + " " + m.available.length + "/" + m.items.length, "cyan"), tag(T("in_stock"))]
-      : [tag("✓ " + T("available"), "cyan"), tag(T("in_stock"))];
     return {
       right: journeyBar(state.plan, stopIndex()),
       content: [
-        h("div", { class: "card c-peri" }, h("div", { class: "tags" }, ...topTags), art(A.medicineArt())),
-        h("div", { class: "after-card" }, headline(T("collect_at", { place: T("counter", { n: counter }) }))),
+        h("div", { style: "height:14px" }),
+        h("div", { class: "card med" },
+          h("div", { class: "tags" }, tag("✓ Available", "cyan"), tag("In stock today")),
+          art(A.medicineArt(), "art a230")),
+        h("div", { style: "height:20px" }),
+        headline("Collect it at", "Counter " + counter, "h32"),
+        h("div", { style: "height:10px" }),
         CAP,
-        outside.length ? h("ul", { class: "med-list", style: "margin-top:12px" }, ...outside.map((it) => h("li", {}, it.name, tag(T("buy_outside"), "out")))) : null,
-        notice ? h("div", { class: "notice-bar" }, "📢 " + notice.text) : null,
       ],
-      bottom: [button(T("take_me"), "arrow", "dark", () => { state.medChecked = true; go("walk", { step: 0 }); })],
+      bottom: [button("Take me there", "arrow", "dark", () => { markCurrentDone(); go("alldone"); })],
       onEnter() {
-        if (m && m.outside.length) say("med_spoken", { a: m.available.length, b: m.outside.map((x) => x.name).join(", "), c: counter });
-        else say("med_spoken_all", { c: counter });
+        const m = state.meds;
+        if (m && m.outside.length) say("c_med_out", { n: counter, b: m.outside.map((x) => x.name).join(", ") });
+        else say("c_med", { n: counter });
       },
     };
   },
 
-  // 14. All done
+  // 14 · All done
   alldone() {
-    const doctorId = state.dept;
-    const hadTest = state.plan.some((s) => place(s.id).kind === "lab");
-    const room = labelFor(doctorId);
     return {
-      tint: "pink",
-      noTop: true,
+      bg: "pink",
+      header: false,
       content: [
-        art(A.celebrateArt(), "art home"),
-        headline(T("all_done")),
+        art(A.celebrateArt(), "art done"),
+        h("div", { style: "height:16px" }),
+        headline("All done.", "Get well soon 💜", "h34"),
+        h("div", { style: "height:12px" }),
         CAP,
-        hadTest ? h("div", { class: "tags", style: "margin-top:12px" }, tag("🔔 " + T("report_reminder", { room, time: H.reportTime }))) : null,
       ],
       bottom: [
-        button(T("send_family"), "send", "dark", sharePlan),
-        button(T("start_again"), "again", "white", () => {
-          Object.assign(state, { dept: null, plan: [], rx: null, meds: null, medChecked: false, fails: 0, heard: "", forcedStop: null, greeted: false });
+        button("Send plan to family", "send", "dark", sharePlan),
+        button("Start again", "again", "white", () => {
+          Object.assign(state, { dept: null, plan: [], meds: null, fails: 0, heard: "", greeted: false });
           go("home", {}, { reset: true });
         }),
       ],
-      onEnter() {
-        confetti(root);
-        buzz([30, 40, 30, 40, 60]);
-        if (hadTest) say("all_done_spoken", { room: (lang) => labelFor(doctorId, lang), time: H.reportTime });
-        else say("all_done");
-      },
+      onEnter() { confetti(root); buzz([30, 40, 30, 40, 60]); say("c_done"); },
     };
   },
 
-  // 15. Didn't hear / Help: big picture tiles
+  // 15 · Help: didn't hear, tap a picture
   tiles({ ctx, noisy }) {
-    const grid = h("div", { class: "tiles" });
-    const tones = ["cyan", "blue", "pink", "peri"];
-    const tile = (id, label, n, onClick) => h("button", { class: `tile c-${tones[n % 4]}`, onclick: () => { buzz(); onClick(); } },
-      placeIcon(id), h("span", { class: "foot" }, h("span", {}, label), h("span", { class: "go", html: ICON.arrow })));
-    let n = 0;
-    if (ctx === "home") {
-      Object.entries(H.places).filter(([, p]) => p.kind === "doctor").forEach(([id, p]) => {
-        grid.append(tile(id, tr(p.name), n++, () => { state.heard = ""; startPlan(id); }));
-      });
-    } else if (ctx === "doctor") {
-      ["lab", "xray"].forEach((id) => grid.append(tile(id, tr(place(id).name), n++, () => {
-        state.rx = { demo: false, fromVoice: false, tests: [id], medicines: [] }; applyRx();
-      })));
-      grid.append(tile("pharmacy", tr(place("pharmacy").name), n++, () => { state.rx = { demo: false, tests: [], medicines: [] }; applyRx(); }));
-    } else {
-      // Journey: jump to any stop that is not done yet.
-      state.plan.forEach((s) => {
-        if (s.status === "done") return;
-        grid.append(tile(s.id, tr(place(s.id).short || place(s.id).name), n++, () => {
-          state.forcedStop = s.id;
-          if (s.id === "pharmacy") state.medChecked = true;
-          go("walk", { step: 0 });
-        }));
-      });
-    }
+    const items = [
+      { id: "registration", label: "Registration", tone: "cyan" },
+      { id: "cardiology", label: "Doctor", tone: "blue" },
+      { id: "lab", label: "Blood test", tone: "pink" },
+      { id: "pharmacy", label: "Medicines", tone: "peri" },
+    ];
+    const pickTile = (id) => {
+      if (ctx === "doctor") {
+        if (id === "lab") return applyDoctor(["lab"]);
+        if (id === "pharmacy") return applyDoctor([]);
+        return back();
+      }
+      if (ctx === "home") return startPlan(id === "cardiology" || id === "registration" ? "medicine" : "medicine");
+      back();
+    };
+    const grid = h("div", { class: "tiles" }, ...items.map((it) =>
+      h("button", { class: `tile t-${it.tone}`, onclick: () => { buzz(); pickTile(it.id); } },
+        h("span", { class: "tile-ic", html: A.stopIcon(STOP_KIND[it.id]) }),
+        h("span", { class: "tile-row" }, h("span", {}, it.label), h("span", { class: "go", html: ICON.arrow })))));
     return {
-      tint: "pink",
+      bg: "pink",
       content: [
-        noisy ? art(A.earArt(), "ear") : null,
-        noisy ? headline(T("too_noisy")) : headline(T("tap_instead")),
+        h("div", { style: "height:4px" }),
+        art(A.earArt(), "art ear"),
+        h("div", { style: "height:12px" }),
+        noisy ? headline("Too noisy.", "Hold phone to ear.", "h30") : headline("Tap", "a picture", "h30"),
+        h("div", { style: "height:10px" }),
         CAP,
-        grid,
       ],
-      bottom: [],
-      onEnter() { say(noisy ? "tiles_spoken" : "tap_instead"); },
+      bottom: [grid],
+      onEnter() { say(noisy ? "c_noisy" : "c_tap"); },
     };
   },
 
-  // 16. Not sure: "Which one?"
+  // 16 · Help: not sure, which one?
   which({ options }) {
-    const grid = h("div", { class: "tiles big" });
-    options.forEach((id, n) => {
-      grid.append(h("button", { class: `tile c-${n % 2 ? "pink" : "cyan"}`, onclick: () => { buzz(); startPlan(id); } },
-        art(deptArt(id)), h("span", { class: "foot" }, h("span", {}, tr(place(id).name)), h("span", { class: "go", html: ICON.arrow }))));
-    });
+    const tones = ["cyan", "pink"];
     return {
-      content: [headline(T("which_one")), CAP, grid],
-      bottom: [],
-      onEnter() { say("which_spoken", { a: place(options[0]).name, b: place(options[1]).name }); },
+      content: [
+        h("div", { style: "height:14px" }),
+        headline("Which", "one?", "h34"),
+        h("div", { style: "height:10px" }),
+        CAP,
+        h("div", { style: "height:16px" }),
+        ...options.slice(0, 2).map((id, i) => h("button", { class: `which t-${tones[i]}`, onclick: () => { buzz(); startPlan(id); } },
+          art(deptArt(id), "art which-art"),
+          h("span", { class: "tile-row" }, h("span", {}, nameEn(id)), h("span", { class: "go", html: ICON.arrow })))),
+      ],
+      onEnter() { say("c_which", { a: (lang) => nameIn(options[0], lang), b: (lang) => nameIn(options[1], lang) }); },
     };
   },
 
-  // Staff view: live notices (shows how stale data gets fixed in seconds)
+  // Staff view (not in the patient flow): live notices. Open with #staff.
   staff() {
     const list = h("ul", { class: "notice-list" });
     const draw = () => {
       list.innerHTML = "";
-      if (!state.notices.length) list.append(h("li", {}, T("staff_empty")));
+      if (!state.notices.length) list.append(h("li", {}, "No notices yet"));
       state.notices.forEach((n) => list.append(h("li", {}, "📢 " + n.text,
         h("button", { "aria-label": "Remove", html: ICON.close, onclick: () => { state.notices = removeNotice(n.at); draw(); } }))));
     };
     draw();
     return {
+      title: "Staff",
       content: [
-        headline(T("staff_title")),
+        h("div", { style: "height:18px" }),
+        headline("Staff", "notices", "h32"),
         CAP,
         list,
-        button("Pharmacy counter 2 closed, use counter 4", "check", "white", () => {
+        button("Counter 2 closed, use counter 4", "check", "white", () => {
           state.notices = addNotice("Pharmacy counter 2 closed, use counter 4"); draw(); toast(root, "✓");
         }),
       ],
-      bottom: [dock({ mic: micButton({ label: T("staff_hint"), onStart: () => startListening("staff") }), label: T("staff_hint") })],
-      onEnter() { setCaption(cap, T("staff_hint")); },
+      dock: dock({ mic: micButton({ label: "Hold and say the update", onStart: () => startListening("staff") }), label: "Hold and say the update" }),
+      onEnter() { setCaption(cap, "Hold and say the update"); },
     };
   },
 };
 
-function seeIt() {
-  const steps = currentSteps();
-  const { params } = history[history.length - 1];
-  const i = (params.step || 0) + 1;
-  state.againTaps = 0;
-  buzz();
-  if (i >= steps.length) go("arrived");
-  else go("walk", { step: i });
-}
-
-function applyRx() {
-  const rx = state.rx;
-  state.plan.forEach((s) => { s.isNew = false; });
-  state.plan = addTests(state.plan, rx.tests);
-  state.meds = rx.medicines && rx.medicines.length ? checkMedicines(rx.medicines, P, state.notices) : null;
-  state.medChecked = false;
-  go("plan", { updated: true });
-}
-
-function activeNotice() {
-  return state.notices.find((n) => n.closed != null) || null;
-}
-
 async function sharePlan() {
-  const doctorRoom = state.dept ? labelFor(state.dept, "en") : "";
+  const tr = (obj) => pick(obj, state.lang);
   const hadTest = state.plan.some((s) => place(s.id).kind === "lab");
-  let text = planText(state.plan, H.places, H.name, state.lang, tr, (id) => labelFor(id));
-  if (hadTest) text += "\n🔔 " + t("report_reminder", { room: doctorRoom, time: H.reportTime }, state.lang);
+  let text = planText(state.plan, H.places, H.name, state.lang, tr, (id) => labelIn(id, state.lang));
+  if (hadTest && state.dept) text += "\n🔔 " + t("report_reminder", { room: labelIn(state.dept, state.lang), time: H.reportTime }, state.lang);
   try {
     if (navigator.share) { await navigator.share({ title: "Bolo plan", text }); return; }
   } catch (e) { if (e && e.name === "AbortError") return; }
-  try { await navigator.clipboard.writeText(text); toast(root, T("copied")); }
+  try { await navigator.clipboard.writeText(text); toast(root, t("copied", {}, state.lang)); }
   catch { toast(root, text, 5000); }
 }
 
@@ -802,11 +639,10 @@ async function sharePlan() {
 window.addEventListener("storage", (e) => {
   if (e.key !== "bolo.notices") return;
   state.notices = loadNotices();
-  if (state.meds && state.rx) state.meds = checkMedicines(state.rx.medicines, P, state.notices);
   const cur = history[history.length - 1];
-  if (cur && ["medcheck", "walk", "plan", "arrived"].includes(cur.name)) {
-    toast(root, "📢 " + T("notice") + ": " + (state.notices[0]?.text || ""));
-    history.pop(); history.push(cur); render(false);
+  if (cur && ["medcheck", "plan"].includes(cur.name)) {
+    toast(root, "📢 " + (state.notices[0]?.text || ""));
+    render(false);
   }
 });
 
@@ -824,6 +660,7 @@ async function start() {
     root.innerHTML = "<p style='padding:80px 24px;font-size:20px'>Could not load Bolo data. Please open it through <b>docker compose up</b> at http://localhost:8080.</p>";
     return;
   }
+  void P; void checkMedicines;
   state.notices = loadNotices();
   if (location.hash === "#staff") go("staff");
   else go("language");

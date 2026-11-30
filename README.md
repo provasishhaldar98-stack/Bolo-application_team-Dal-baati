@@ -26,12 +26,12 @@ First-time patients and the family member holding the phone. Elderly people. Peo
 3. **Bolo reads it back.** "Heart doctor?" Tap Yes, or say it again.
 4. **You get a plan.** Registration, then Heart doctor (Room 14), then Medicines.
 5. **Walk, one spoken step at a time.** "Go to the lift, turn right." Tap *I see it* for the next step.
-6. **After the doctor, tell Bolo what the doctor said.** Hold the mic and speak, or tap *Photo* to snap the prescription (or *Sample* to try a demo one). Bolo reads the medicine names back and asks you to check them with the pharmacist.
+6. **After the doctor, tell Bolo what the doctor said.** Hold the mic and speak, for example *"Khoon ki jaanch aur dawai."*
 7. **The plan updates.** The blood test at Counter 3 is added (report at 2 PM).
 8. **Medicine check.** See what is in stock and at which counter, and what you must buy outside.
 9. **All done.** A reminder to bring the report back, and *Send plan to family*.
 
-**Wheelchair-friendly routes.** Tap the *Wheelchair* button on the home screen, or the wheelchair button on any walking step. Every route then uses ramps and lifts, never stairs or steps, and shows a *Step-free route* badge.
+**Wheelchair-friendly routes.** Tap the *Wheelchair* button on the home screen. Every route then uses ramps and lifts, never stairs or steps, and shows a *Step-free route* badge.
 
 **When voice fails.** If Bolo can't hear you twice, it shows big picture tiles you can tap. If two places sound alike, it asks *"Which one?"* with two big cards.
 
@@ -41,7 +41,7 @@ First-time patients and the family member holding the phone. Elderly people. Peo
 
 ## Design
 
-The look follows our Figma file ([Bolo screens · restyled](https://www.figma.com/design/qHDTG6pj7KWTjzltjeTAiL/Bolo-Application_Scaler-Hackathon)): soft lavender background, flat illustrations drawn as inline SVG (`public/js/art.js`), pill buttons with a round icon, a big pink mic on a lavender arc, and every spoken line shown as a caption next to the Bolo mascot.
+The screens follow our Figma file one to one ([Bolo screens · restyled](https://www.figma.com/design/qHDTG6pj7KWTjzltjeTAiL/Bolo-Application_Scaler-Hackathon)): 16 screens for the main flow and help, plus the step-free versions of the two walking screens. Screen text is in English as in the design; Bolo speaks and captions each step in your language. Flat illustrations are inline SVG (`public/js/art.js`).
 
 ## How to run it (judges)
 
@@ -68,10 +68,10 @@ The main screen loads with no keys and no internet setup. The whole app also wor
 
 | What | By voice | By tap |
 |---|---|---|
-| Say why you came | ✅ Hold the mic and speak | ✅ *Tap instead* → picture tiles |
+| Say why you came | ✅ Hold the mic and speak | ✅ After two misses → picture tiles |
 | Confirm | ✅ Read back aloud | ✅ Yes / Say again |
 | Walking steps | ✅ Spoken + "haan, dikh gaya" | ✅ I see it / Say again |
-| After the doctor | ✅ "Khoon ki jaanch aur dawai" | ✅ Photo, sample prescription, or tiles |
+| After the doctor | ✅ "Khoon ki jaanch aur dawai" | ✅ After two misses → picture tiles |
 | Every spoken line | ✅ Also shown as a caption | — |
 
 Voice uses the free speech features built into the browser (Web Speech API). It works best in Chrome. Chrome sends the audio to Google to turn it into text, so it needs internet, but no key. In browsers without voice (like Firefox), Bolo says so and goes straight to tap tiles.
@@ -83,8 +83,8 @@ If the phone has no voice for a language (for example Tamil on some laptops), Bo
 Bolo works fully without any key.
 
 - **Understanding speech:** a keyword list per department in 6 languages, including Hinglish and local names ("haddi wala doctor" → Bone doctor). See `public/data/hospital.json`.
-- **Reading the prescription:** without a key, Bolo shows a **demo read**. It uses a sample prescription for that doctor and labels it clearly: *"Demo read · AI key not set"*. The medicine check against the hospital pharmacy list is real.
-- **With a key (planned for the finale):** `public/config.js` has an `aiKey` field. When set, messy speech and real prescription photos would go to an AI model. Never commit a real key.
+- **Medicine check:** the medicines are checked against the hospital pharmacy list in `public/data/pharmacy.json`, and staff notices move counters live.
+- **With a key (planned for the finale):** `public/config.js` has an `aiKey` field. When set, messy speech and prescription photos would go to an AI model. Without it, nothing is blocked. Never commit a real key.
 
 ## How it is built
 

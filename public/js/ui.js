@@ -44,8 +44,8 @@ export function headline(a, b, cls = "") {
 }
 
 // Big round mic. Hold to talk; a quick tap also works (it listens until you stop).
-export function micButton({ label, onStart, onStop }) {
-  const btn = h("button", { class: "mic", "aria-label": label, html: ICON.mic });
+export function micButton({ label, onStart, onStop, listening }) {
+  const btn = h("button", { class: "mic" + (listening ? " listening" : ""), "aria-label": label, html: ICON.mic });
   let downAt = 0;
   const start = (e) => {
     e.preventDefault();
@@ -94,10 +94,11 @@ export function tag(text, tone = "") {
   return h("span", { class: "tag " + tone }, text);
 }
 
+// Journey pill (top right): done = cyan tick, current = big ink ring, later = small dot.
 export function journeyBar(plan, current) {
   const bar = h("div", { class: "journey", role: "img", "aria-label": `Stop ${Math.min(current + 1, plan.length)} of ${plan.length}` });
   plan.forEach((s, i) => {
-    if (i > 0) bar.append(h("span", { class: "line" }));
+    if (i > 0) bar.append(h("span", { class: "link" + (i <= current ? " on" : "") }));
     if (s.status === "done") bar.append(h("span", { class: "dot done", html: ICON.check }));
     else bar.append(h("span", { class: i === current ? "dot now" : "dot" }));
   });
@@ -112,6 +113,12 @@ export function setCaption(el, text) {
   if (!el) return;
   el.innerHTML = "";
   if (text) el.append(h("span", { class: "m", "aria-hidden": "true", html: mascot() }), h("span", { class: "bubble" }, text));
+}
+
+// What the patient said (Listening): dark bubble with a small pink mic avatar on the right.
+export function patientCaption(text) {
+  return h("div", { class: "pcap", "aria-live": "polite" },
+    h("p", {}, text), h("span", { class: "mini", "aria-hidden": "true", html: ICON.mic }));
 }
 
 export function toast(root, text, ms = 2600) {
