@@ -307,7 +307,7 @@ function nextStop() {
   if (!s) return go("alldone");
   const kind = place(s.id).kind;
   if (kind === "registration" || kind === "doctor") return go("walk");
-  if (kind === "lab") return go("arrived", { id: s.id });                 // 11 → 12
+  if (kind === "lab") return go("walk");                 // 11 → 12
   return go("medcheck");                                    // 12 → 13
 }
 
@@ -320,6 +320,11 @@ function walkCopy() {
     return wc
       ? { a: "Ramp to the lift,", b: "turn right", key: "c_walk_ramp", params: {}, art: A.liftArt(true, "right"), ok: "I see it" }
       : { a: "Go to the lift,", b: "turn right", key: "c_walk_lift", params: {}, art: A.liftArt(false, "right"), ok: "I see it" };
+  }
+  if (p.kind === "lab") {
+    const n = p.label[1];
+    return { a: `Turn ${p.side},`, b: `go to Counter ${n}`, key: "c_walk_lab",
+      params: { n, side: (lang) => t("side." + p.side, {}, lang) }, art: A.walkArt(p.side, wc), ok: "Reached" };
   }
   if (p.kind === "pharmacy") {
     const n = pharmacyCounter();
