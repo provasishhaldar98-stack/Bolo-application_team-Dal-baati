@@ -1,4 +1,7 @@
-// ui.js — small DOM helpers and the reusable Bolo components.
+// ui.js — small DOM helpers and the reusable Bolo components
+// (Soft/Button, Soft/Tag, Soft/Caption, Soft/Mic, journey pill, voice dock).
+
+import { ICON, mascot } from "./art.js";
 
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -16,15 +19,33 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// An element holding trusted SVG markup from art.js.
+export const art = (markup, cls = "art") => h("div", { class: cls, "aria-hidden": "true", html: markup });
+export const icon = (name) => h("span", { class: "i", "aria-hidden": "true", html: ICON[name] });
+
 export function buzz(ms = 25) {
   try { navigator.vibrate && navigator.vibrate(ms); } catch { /* not supported */ }
 }
 
-const MIC_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="#12131f"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" stroke="#12131f" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+// Headline: first part Regular, last part SemiBold (as in Figma).
+// Pass two strings, or one string to split before its last two words.
+export function headline(a, b, cls = "") {
+  let first = a, second = b;
+  const sentence = String(a).match(/^(.+?[.।])\s+(.+)$/u);
+  if (second == null && String(a).includes("|")) [first, second] = String(a).split("|");
+  else if (second == null && sentence) [, first, second] = sentence;
+  else if (second == null) {
+    const words = String(a).trim().split(/\s+/);
+    const cut = words.length <= 2 ? words.length - 1 : words.length - 2;
+    first = words.slice(0, cut).join(" ");
+    second = words.slice(cut).join(" ");
+  }
+  return h("h1", { class: "headline " + cls }, first ? first + " " : "", h("b", {}, second));
+}
 
 // Big round mic. Hold to talk; a quick tap also works (it listens until you stop).
-export function micButton({ label, onStart, onStop, small = false }) {
-  const btn = h("button", { class: "mic" + (small ? " small" : ""), "aria-label": label, html: MIC_SVG });
+export function micButton({ label, onStart, onStop }) {
+  const btn = h("button", { class: "mic", "aria-label": label, html: ICON.mic });
   let downAt = 0;
   const start = (e) => {
     e.preventDefault();
@@ -45,31 +66,40 @@ export function micButton({ label, onStart, onStop, small = false }) {
   return btn;
 }
 
-export function button(label, icon, cls, onClick) {
-  return h("button", { class: "btn " + cls, onclick: () => { buzz(); onClick(); } },
-    icon ? h("span", { class: "ico", "aria-hidden": "true" }, icon) : null, h("span", {}, label));
+// Voice dock: lavender arc, big pink mic in the middle, optional round buttons left/right.
+export function dock({ mic, label, left, right }) {
+  return h("div", { class: "dock" }, h("div", { class: "arc" }), mic, left || null, right || null,
+    h("div", { class: "label" }, label));
+}
+
+// Round button with a label under it, used at the sides of the dock.
+export function sideButton({ side, tone, markup, isIcon, label, pressed, onClick }) {
+  const b = h("button", { class: `side ${side} ${tone}`, "aria-label": label, onclick: () => { buzz(); onClick(b); } },
+    h("span", { class: "disc" + (isIcon ? " icon" : ""), html: markup }), h("span", {}, label));
+  if (pressed != null) b.setAttribute("aria-pressed", String(pressed));
+  return b;
+}
+
+// Pill button: label on the left, round icon on the right.
+export function button(label, iconName, tone, onClick) {
+  return h("button", { class: "btn btn-" + tone, onclick: () => { buzz(); onClick(); } },
+    h("span", {}, label), iconName ? h("span", { class: "ico", "aria-hidden": "true", html: ICON[iconName] }) : null);
 }
 
 export function answerButtons({ yesLabel, againLabel, onYes, onAgain }) {
-  return h("div", { class: "btn-row" },
-    button(yesLabel + " ✓", null, "btn-yes", onYes),
-    button(againLabel + " ↻", null, "btn-again", onAgain));
+  return [button(yesLabel, "check", "cyan", onYes), button(againLabel, "again", "white", onAgain)];
 }
 
-export function illustration(emoji, blob = "var(--lavender)", small = false) {
-  const size = small === "xs" ? " xs" : small ? " sm" : "";
-  return h("div", { class: "illus" + size, style: `--blob:${blob}`, "aria-hidden": "true" },
-    h("div", { class: "blob" }),
-    h("i", { class: "bit b1" }), h("i", { class: "bit b2" }), h("i", { class: "bit b3" }), h("i", { class: "bit b4" }),
-    h("div", { class: "emoji" }, emoji));
+export function tag(text, tone = "") {
+  return h("span", { class: "tag " + tone }, text);
 }
 
 export function journeyBar(plan, current) {
-  const bar = h("div", { class: "journey", role: "img", "aria-label": `Stop ${current + 1} of ${plan.length}` });
+  const bar = h("div", { class: "journey", role: "img", "aria-label": `Stop ${Math.min(current + 1, plan.length)} of ${plan.length}` });
   plan.forEach((s, i) => {
     if (i > 0) bar.append(h("span", { class: "line" }));
-    const cls = s.status === "done" ? "dot done" : i === current ? "dot now" : "dot";
-    bar.append(h("span", { class: cls }, s.status === "done" ? "✓" : i === current ? String(i + 1) : ""));
+    if (s.status === "done") bar.append(h("span", { class: "dot done", html: ICON.check }));
+    else bar.append(h("span", { class: i === current ? "dot now" : "dot" }));
   });
   return bar;
 }
@@ -81,11 +111,7 @@ export function caption() {
 export function setCaption(el, text) {
   if (!el) return;
   el.innerHTML = "";
-  if (text) el.append(h("span", { class: "spk", "aria-hidden": "true" }, "🔊"), h("span", {}, text));
-}
-
-export function waveform() {
-  return h("div", { class: "wave", "aria-hidden": "true" }, ...Array.from({ length: 7 }, () => h("span")));
+  if (text) el.append(h("span", { class: "m", "aria-hidden": "true", html: mascot() }), h("span", { class: "bubble" }, text));
 }
 
 export function toast(root, text, ms = 2600) {
@@ -96,7 +122,7 @@ export function toast(root, text, ms = 2600) {
 
 export function confetti(root) {
   const box = h("div", { class: "confetti", "aria-hidden": "true" });
-  const colours = ["#f6a3ea", "#38c6ef", "#3557e8", "#ffc93c", "#2fd3c3", "#f47b3a"];
+  const colours = ["#f5a3ee", "#3ccdf0", "#3d63e6", "#ffc93c", "#14c8b4", "#6d4aff"];
   for (let i = 0; i < 60; i++) {
     const p = h("i");
     p.style.left = Math.random() * 100 + "%";

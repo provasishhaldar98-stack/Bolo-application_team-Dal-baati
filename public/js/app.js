@@ -9,7 +9,9 @@ import { matchDepartment, detectLanguage, matchCommand, parseDoctorSaid } from "
 import { newPlan, addTests, currentIndex, route, planText } from "./plan.js";
 import { readPrescription, checkMedicines, counterFor, aiKeySet } from "./prescription.js";
 import { loadNotices, addNotice, removeNotice } from "./staff.js";
-import { h, button, answerButtons, illustration, journeyBar, caption, setCaption, micButton, waveform, toast, confetti, buzz } from "./ui.js";
+import { h, art, button, answerButtons, headline, tag, dock, sideButton, journeyBar, caption, setCaption, micButton, toast, confetti, buzz } from "./ui.js";
+import * as A from "./art.js";
+import { ICON } from "./art.js";
 
 // ---------------------------------------------------------------- state
 const state = {
@@ -42,7 +44,6 @@ try { const saved = localStorage.getItem("bolo.lang"); if (saved) state.lang = s
 const tr = (obj) => pick(obj, state.lang);
 const T = (key, params) => t(key, params, state.lang);
 const place = (id) => H.places[id];
-const TINT_BLOB = { pink: "var(--pink)", sky: "var(--sky)", aqua: "var(--aqua)", yellow: "var(--yellow)", lavender: "var(--lavender)" };
 
 function labelText(label, lang = state.lang) {
   if (!label) return "";
@@ -113,30 +114,67 @@ function render(isBack) {
   }
 }
 
-// Shared screen frame: top bar (back, logo, right slot), content, bottom with caption.
+// Shared screen frame: top bar (back, title, right slot), content, bottom.
+// Screens put CAP in their content where the spoken caption should sit.
+const CAP = Symbol("caption");
 function frame(s, isBack) {
-  const logo = h("button", { class: "logo", "aria-label": "Bolo. Hold to change language" }, h("span", { class: "dot" }), "Bolo");
-  let pressTimer = null;
-  logo.addEventListener("pointerdown", () => {
-    logo.classList.add("pressing");
-    pressTimer = setTimeout(() => { buzz(60); go("language"); }, 700);
-  });
-  ["pointerup", "pointerleave"].forEach((ev) => logo.addEventListener(ev, () => { logo.classList.remove("pressing"); clearTimeout(pressTimer); }));
-
-  const backBtn = h("button", { class: "back", "aria-label": "Back", onclick: back }, "←");
+  const backBtn = h("button", { class: "round back", "aria-label": "Back", onclick: back, html: ICON.back });
   if (history.length <= 1 || s.noBack) backBtn.hidden = true;
+  const showTop = !s.noTop;
 
   cap = caption();
+  const content = (s.content || []).map((c) => (c === CAP ? cap : c));
+  if (!s.noCaption && !(s.content || []).includes(CAP)) content.push(cap);
   const el = h("section", { class: `screen ${s.tint ? "tint-" + s.tint : ""} ${isBack ? "back-anim" : ""}` },
-    h("div", { class: "topbar" }, backBtn, logo, h("div", { class: "top-right" }, s.right || null)),
-    h("div", { class: "content" }, ...(s.content || [])),
-    h("div", { class: "bottom" }, s.noCaption ? null : cap, ...(s.bottom || [])));
+    showTop ? h("div", { class: "topbar" }, backBtn,
+      s.title ? h("div", { class: "top-title" }, s.title) : null,
+      h("div", { class: "top-right" }, ...(s.right ? [].concat(s.right) : []))) : null,
+    h("div", { class: "content" }, ...content),
+    s.bottom && s.bottom.length ? h("div", { class: "bottom" }, ...s.bottom) : null);
 
   // Swipe from the left edge to go back.
   let sx = null;
   el.addEventListener("touchstart", (e) => { const x = e.touches[0].clientX - el.getBoundingClientRect().left; sx = x < 28 ? e.touches[0].clientX : null; }, { passive: true });
   el.addEventListener("touchend", (e) => { if (sx != null && e.changedTouches[0].clientX - sx > 70) back(); sx = null; });
   return el;
+}
+
+// Long press helper (Home: press the hospital card to change language).
+function longPress(el, ms, fn) {
+  let timer = null;
+  el.addEventListener("pointerdown", () => { el.classList.add("pressing"); timer = setTimeout(() => { buzz(60); fn(); }, ms); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, () => { el.classList.remove("pressing"); clearTimeout(timer); }));
+}
+
+// ---------------------------------------------------------------- art per place / step
+const STOP_KIND = { registration: "reg", cardiology: "heart", lab: "blood", pharmacy: "med" };
+const TONE = { aqua: "cyan", sky: "cyan", pink: "pink", yellow: "peri", lavender: "peri" };
+
+function placeIcon(id) {
+  const kind = STOP_KIND[id];
+  if (kind) return h("span", { class: "ic", "aria-hidden": "true", html: A.stopIcon(kind) });
+  return h("span", { class: "ic emoji", "aria-hidden": "true" }, place(id).icon);
+}
+
+function deptArt(id) {
+  if (id === "orthopaedics") return A.boneArt();
+  if (id === "dermatology") return A.handArt();
+  return A.doctorArt(id === "cardiology" ? "heart" : place(id).icon);
+}
+
+function stepArt(step, stop) {
+  const side = step.params && step.params.side ? step.params.side._side : "right";
+  const floor = step.params && step.params.floor != null ? step.params.floor : place(stop.id).floor;
+  const wc = state.wheelchair;
+  switch (step.key) {
+    case "t.enter_gate": return A.hospitalArt();
+    case "t.go_lift": case "t.lift_down": return A.liftArt(wc, side);
+    case "t.lift_to": return A.stairsLiftArt(wc, floor);
+    case "t.stairs_to": case "t.stairs_down": case "t.front_steps": return A.stairsLiftArt(false, floor || 1);
+    case "t.ramp_gate": case "t.cross_ramp": return A.liftArt(true, "right");
+    case "t.find": if (place(stop.id).kind === "doctor") return A.doctorDoorArt(String(place(stop.id).label[1])); return A.walkArt(side, wc);
+    default: return A.walkArt(side, wc);
+  }
 }
 
 // ---------------------------------------------------------------- journey logic
@@ -271,52 +309,56 @@ const SCREENS = {
           state.lang = l.code;
           try { localStorage.setItem("bolo.lang", l.code); } catch { /* ignore */ }
           grid.querySelectorAll(".lang-tile").forEach((x) => x.classList.toggle("sel", x === tile));
-          say("greet").then(() => {});
+          say("greet");
           setTimeout(() => {
             if (history.length > 1) back();
             else go("home", {}, { replace: true });
           }, 1100);
         },
-      }, t("lang_name", {}, l.code), h("span", { class: "spk" }, "🔊 " + t("greet", {}, l.code).split(/[.।]/)[0]));
+      }, h("span", {}, t("lang_name", {}, l.code)),
+      h("span", { class: "foot" }, t("listen", {}, l.code), h("span", { class: "spk", html: ICON.speaker })));
       grid.append(tile);
     });
     return {
-      noBack: history.length <= 1,
+      noTop: history.length <= 1,
       content: [
-        h("h1", { class: "title" }, T("lang_title")),
-        state.lang !== "en" ? h("p", { class: "sub" }, "Choose language") : null,
+        h("h1", { class: "headline" }, "Choose ", h("b", {}, "your language")),
+        h("p", { class: "sub", style: "margin-top:-8px" }, "Tap one. Bolo will speak it."),
+        art(A.languageArt(), "art lang"),
+        CAP,
         grid,
       ],
-      bottom: [h("button", { class: "link", onclick: () => go("staff") }, "Staff view")],
+      bottom: [h("div", { class: "links" }, h("button", { class: "link", onclick: () => go("staff") }, "Staff view"))],
+      onEnter() { setCaption(cap, T("lang_title") + "?"); },
     };
   },
 
   // 2. Home
   home() {
-    const wc = h("button", { class: "chip", "aria-pressed": String(state.wheelchair), onclick: () => {
-      state.wheelchair = !state.wheelchair; wc.setAttribute("aria-pressed", String(state.wheelchair)); buzz();
-      if (state.wheelchair) say("step_free");
-    } }, "♿ " + T("wheelchair"));
-    const fam = h("button", { class: "chip", "aria-pressed": String(state.family), onclick: () => {
-      state.family = !state.family; fam.setAttribute("aria-pressed", String(state.family)); buzz();
-    } }, "👪 " + T("family"));
+    const hosp = h("button", { class: "hosp", "aria-label": T("you_at") + " " + tr(H.name) + ". Long press to change language" },
+      h("span", { class: "pin", html: ICON.pin }),
+      h("span", {}, h("small", {}, T("you_at")), h("strong", {}, tr(H.name))));
+    longPress(hosp, 700, () => go("language"));
+    const wc = sideButton({ side: "l", tone: "blue", markup: A.wheelchairChip(), label: T("wheelchair"), pressed: state.wheelchair, onClick: (b) => {
+      state.wheelchair = !state.wheelchair; b.setAttribute("aria-pressed", String(state.wheelchair));
+      if (state.wheelchair) say("step_free"); else setCaption(cap, T("home_sub"));
+    } });
+    const fam = sideButton({ side: "r", tone: "cyan", markup: A.familyChip(), label: T("family"), pressed: state.family, onClick: (b) => {
+      state.family = !state.family; b.setAttribute("aria-pressed", String(state.family));
+    } });
     return {
-      noBack: true,
+      noTop: true,
       content: [
-        illustration("🧑‍⚕️", "var(--sky)", "xs"),
-        h("h1", { class: "title" }, T("home_title")),
-        h("p", { class: "sub" }, T("home_sub")),
-        h("p", { class: "home-hosp" }, "🏥 " + tr(H.name)),
-        aiKeySet() ? null : h("span", { class: "pill-note" }, T("ai_off")),
+        hosp,
+        art(A.hospitalArt(), "art home"),
+        headline(T("home_title").replace(/\s*🙏\s*/u, "") + ",", state.lang === "en" ? T("home_sub").replace(/^W/, "w") : T("home_sub")),
+        CAP,
+        h("div", { class: "home-row" },
+          aiKeySet() ? h("span") : h("span", { class: "ai-note" }, T("ai_off")),
+          h("button", { class: "link", onclick: () => { buzz(); go("tiles", { ctx: "home" }); } }, T("tap_instead"))),
+        h("div", { class: "grow" }),
       ],
-      bottom: [
-        h("div", { class: "mic-wrap" },
-          h("div", { class: "mic-arc" }),
-          micButton({ label: T("hold_speak"), onStart: () => startListening("home") }),
-          h("div", { class: "mic-label" }, T("hold_speak")),
-          h("div", { class: "chips" }, wc, fam,
-            h("button", { class: "chip", onclick: () => { buzz(); go("tiles", { ctx: "home" }); } }, "👆 " + T("tap_instead")))),
-      ],
+      bottom: [dock({ mic: micButton({ label: T("hold_speak"), onStart: () => startListening("home") }), label: T("hold_speak"), left: wc, right: fam })],
       onEnter() {
         if (!state.greeted) { state.greeted = true; say("home_spoken"); }
         else setCaption(cap, T("home_sub"));
@@ -326,19 +368,19 @@ const SCREENS = {
 
   // 3. Listening
   listening({ ctx }) {
-    const live = h("p", { class: "heard" }, "…");
-    let stopped = false;
-    const mic = micButton({ label: T("listening"), onStart: () => { stopped = true; stopListening(); }, onStop: () => { stopped = true; stopListening(); } });
+    const live = h("p", {}, "…");
+    const stop = () => stopListening();
+    const mic = micButton({ label: T("listening"), onStart: stop, onStop: stop });
     mic.classList.add("listening");
-    const title = ctx === "doctor" ? T("tell_title") : ctx === "staff" ? T("staff_hint") : T("listening");
+    const title = ctx === "doctor" ? headline(T("tell_title")) : ctx === "staff" ? headline(T("staff_hint")) : headline(T("listening_h"));
     return {
       noCaption: true,
       content: [
-        h("h1", { class: "title center" }, title),
-        waveform(),
-        live,
+        art(A.listenArt(), "art listen"),
+        title,
+        h("div", { class: "live" }, live, h("span", { class: "mini", html: ICON.mic })),
       ],
-      bottom: [h("div", { class: "mic-wrap" }, mic, h("div", { class: "mic-label" }, T("listening")))],
+      bottom: [dock({ mic, label: T("release_send") })],
       async onEnter() {
         state.listenCtx = ctx;
         const res = await listen(speechCode(state.lang), { onInterim: (txt) => { live.textContent = "“" + txt + "”"; } });
@@ -353,7 +395,6 @@ const SCREENS = {
           return go("tiles", { ctx, noisy: false }, { replace: true });
         }
         handleHeard(ctx, res.alternatives);
-        void stopped;
       },
     };
   },
@@ -362,44 +403,57 @@ const SCREENS = {
   confirm({ dept }) {
     const p = place(dept);
     return {
-      tint: p.tint === "lavender" ? null : p.tint,
       content: [
-        illustration(p.icon, TINT_BLOB[p.tint]),
-        h("h1", { class: "title center" }, tr(p.name) + "?"),
-        state.heard ? h("p", { class: "heard" }, T("you_said") + ": “" + state.heard + "”") : null,
-        state.switchedLang ? h("span", { class: "pill-note" }, "🗣 " + T("lang_name")) : null,
+        h("div", { class: "card c-blue" },
+          h("div", { class: "tags" }, tag(T("you_said")), state.switchedLang ? tag(T("lang_name"), "pink") : null),
+          art(deptArt(dept))),
+        h("div", { class: "after-card" }, headline(tr(p.name) + "?")),
+        CAP,
       ],
-      bottom: [answerButtons({
+      bottom: answerButtons({
         yesLabel: T("yes"), againLabel: T("say_again"),
         onYes: () => { state.switchedLang = false; startPlan(dept); },
         onAgain: () => go("listening", { ctx: "home" }, { replace: true }),
-      })],
-      onEnter() { say("confirm_spoken", { place: p.name }); },
+      }),
+      onEnter() {
+        say("confirm_spoken", { place: p.name });
+        if (state.heard) setCaption(cap, T("you_said") + ": “" + state.heard + "”");
+      },
     };
   },
 
   // 5 & 11. Your plan / Plan updated
   plan({ updated } = {}) {
     const list = h("div", { class: "plan" });
+    const cur = stopIndex();
     state.plan.forEach((s, i) => {
-      const p = place(s.id);
-      list.append(h("div", { class: `plan-card c-${p.tint} ${s.status === "done" ? "done" : ""}` },
-        h("span", { class: "num" }, s.status === "done" ? "✓" : String(i + 1)),
-        h("span", { class: "icon", "aria-hidden": "true" }, p.icon),
-        h("span", {}, tr(p.name), h("span", { class: "where" }, labelFor(s.id))),
-        s.isNew && updated ? h("span", { class: "new" }, T("new_tag")) : null));
+      const done = s.status === "done";
+      const now = i === cur;
+      const tags = h("span", { class: "tags" });
+      if (done) tags.append(tag(T("done"), "cyan"));
+      else if (s.isNew && updated) tags.append(tag(T("new_tag"), "pink"));
+      if (!done) {
+        tags.append(tag(labelFor(s.id), now ? "" : "peri"));
+        const fl = place(s.id).floor;
+        if (fl > 0 && place(s.id).kind === "doctor") tags.append(tag(T("floor_n", { n: fl }), now ? "" : "peri"));
+      }
+      list.append(h("div", { class: `plan-card ${done ? "done" : ""} ${now ? "now" + (updated ? " peri" : "") : ""}` },
+        placeIcon(s.id),
+        h("span", { class: "txt" }, h("span", { class: "name" }, tr(place(s.id).short || place(s.id).name)), tags),
+        h("span", { class: "num", html: done ? ICON.check : "" }, done ? null : String(i + 1))));
     });
     const todo = state.plan.filter((s) => s.status !== "done");
     const joined = (lang) => todo.map((s) => pick(place(s.id).name, lang)).join(", " + t("then", {}, lang) + " ");
     return {
+      title: T("plan_title"),
       content: [
-        h("h1", { class: "title" }, updated ? T("plan_updated") : T("plan_title")),
-        state.wheelchair ? h("span", { class: "pill-note" }, "♿ " + T("step_free")) : null,
+        headline(updated ? T("new_added") : T("stops_today", { n: todo.length })),
         list,
+        CAP,
       ],
       bottom: [
-        state.family ? button(T("send_family"), "👪", "btn-soft", sharePlan) : null,
-        button(T("lets_go"), "→", "btn-primary", nextStop),
+        state.family ? button(T("send_family"), "send", "white", sharePlan) : null,
+        button(T("lets_go"), "arrow", "dark", nextStop),
       ],
       onEnter() {
         if (updated) {
@@ -411,32 +465,32 @@ const SCREENS = {
     };
   },
 
-  // 6 & 8. Walk — one spoken step at a time
+  // 6 & 8. Walk: one spoken step at a time
   walk({ step = 0 }) {
     const steps = currentSteps();
     const i = Math.min(step, steps.length - 1);
     const s = steps[i];
     const stop = state.plan[stopIndex()];
     const p = place(stop.id);
-    const wcBtn = h("button", { class: "wc-badge" + (state.wheelchair ? " on" : ""), "aria-pressed": String(state.wheelchair), "aria-label": T("wheelchair"), onclick: () => {
-      state.wheelchair = !state.wheelchair;
-      toast(root, state.wheelchair ? "♿ " + T("step_free") : "🚶");
+    const wcBtn = h("button", { class: "round" + (state.wheelchair ? " on" : ""), "aria-pressed": String(state.wheelchair), "aria-label": T("wheelchair"), html: ICON.wheel, onclick: () => {
+      state.wheelchair = !state.wheelchair; buzz();
+      toast(root, state.wheelchair ? T("step_free") : T("wheelchair") + " ✕");
       go("walk", { step: 0 }, { replace: true });
-    } }, "♿");
+    } });
     const notice = stop.id === "pharmacy" ? activeNotice() : null;
     return {
-      tint: null,
-      right: wcBtn,
+      right: [wcBtn, journeyBar(state.plan, stopIndex())],
       content: [
-        journeyBar(state.plan, stopIndex()),
-        h("p", { class: "step-count" }, tr(p.name) + " · " + T("step_n", { i: i + 1, n: steps.length })),
-        illustration(s.icon, TINT_BLOB[p.tint]),
-        h("h1", { class: "instruction center" }, stepText(s)),
-        state.wheelchair ? h("span", { class: "pill-note" }, "♿ " + T("step_free")) : null,
+        h("div", { class: "card walk c-peri" },
+          h("div", { class: "tags" }, tag(T("next_stop", { place: tr(p.short || p.name) })),
+            state.wheelchair ? tag(T("step_free"), "pink") : tag(T("step_n", { i: i + 1, n: steps.length }), "peri")),
+          art(stepArt(s, stop))),
+        h("div", { class: "after-card" }, headline(stepText(s), null, "sm")),
+        CAP,
         notice ? h("div", { class: "notice-bar" }, "📢 " + notice.text) : null,
       ],
       bottom: [
-        answerButtons({
+        ...answerButtons({
           yesLabel: T("i_see_it"), againLabel: T("say_again"),
           onYes: () => seeIt(),
           onAgain: () => {
@@ -445,9 +499,9 @@ const SCREENS = {
             say(s.key, resolveParams(s.params));
           },
         }),
-        h("div", { class: "btn-row" },
-          h("button", { class: "link", onclick: () => startListening("walk") }, "🎙 " + T("hold_speak")),
-          h("button", { class: "link", onclick: () => go("tiles", { ctx: "journey" }) }, "🆘 " + T("help"))),
+        h("div", { class: "links" },
+          h("button", { class: "link", onclick: () => startListening("walk"), html: ICON.mic }, T("hold_speak")),
+          h("button", { class: "link", onclick: () => go("tiles", { ctx: "journey" }), html: ICON.help }, T("help"))),
       ],
       onEnter() { say(s.key, resolveParams(s.params)); },
     };
@@ -459,33 +513,39 @@ const SCREENS = {
     const p = place(stop.id);
     const label = labelFor(stop.id);
     const time = H.reportTime;
-    let tint = "aqua", top, title, sub, action, extraKey, extraParams = {};
+    let tone, tint = null, picture, title, tags, action, extraKey, extraParams = {};
     if (p.kind === "registration") {
-      top = h("div", { class: "big-tick" }, "✓");
-      title = tr(p.name); sub = label + " · " + T("reg_extra").replace(/\.$/, "");
+      tone = "cyan"; tint = "cyan"; picture = A.tickArt();
+      title = tr(p.name); tags = [tag(T("reg_extra").replace(/[.।]$/, ""))];
       extraKey = "reg_extra";
-      action = button(T("done"), "✓", "btn-primary", () => { markCurrentDone(); nextStop(); });
+      action = button(T("done"), "check", "dark", () => { markCurrentDone(); nextStop(); });
     } else if (p.kind === "doctor") {
-      tint = "yellow";
-      top = illustration("👩‍⚕️", "var(--yellow)");
-      title = label; sub = tr(p.name) + " · " + T("wait_name");
+      tone = "blue"; picture = A.doctorDoorArt(String(p.label[1]));
+      title = label; tags = [p.floor > 0 ? tag(T("floor_n", { n: p.floor })) : null, tag(T("wait_name"))];
       extraKey = "doc_extra";
-      action = button(T("done_doctor"), "✓", "btn-primary", () => { markCurrentDone(); go("rx"); });
+      action = button(T("done_doctor"), "check", "dark", () => { markCurrentDone(); go("rx"); });
     } else if (p.kind === "lab") {
-      tint = "pink";
-      top = illustration(p.icon, "var(--pink)");
-      title = tr(p.name) + ", " + label; sub = T("report_at", { time });
+      tone = "pink"; tint = "pink"; picture = A.testTubeArt();
+      title = tr(p.name) + ", " + label; tags = [tag(T("report_at", { time }))];
       extraKey = "lab_extra"; extraParams = { time };
-      action = button(T("done"), "✓", "btn-primary", () => { markCurrentDone(); nextStop(); });
+      action = button(T("done"), "check", "dark", () => { markCurrentDone(); nextStop(); });
     } else {
-      top = illustration("💊", "var(--aqua)");
-      title = label; sub = T("pharm_extra");
+      tone = "peri"; picture = A.medicineArt();
+      title = label; tags = [tag(T("pharm_extra").replace(/[.।]$/, ""))];
       extraKey = "pharm_extra";
-      action = button(T("done"), "✓", "btn-primary", () => { markCurrentDone(); nextStop(); });
+      action = button(T("done"), "check", "dark", () => { markCurrentDone(); nextStop(); });
     }
     return {
       tint,
-      content: [journeyBar(state.plan, stopIndex()), top, h("h1", { class: "title center" }, title), h("p", { class: "sub center" }, sub)],
+      right: journeyBar(state.plan, stopIndex()),
+      content: [
+        h("div", { class: `card arrive c-${tone}` },
+          h("div", { class: "tags" }, tag("✓ " + T("youre_here"))),
+          art(picture),
+          h("h2", {}, title),
+          h("div", { class: "tags" }, ...tags)),
+        CAP,
+      ],
       bottom: [action],
       onEnter() {
         buzz([40, 60, 40]);
@@ -494,25 +554,24 @@ const SCREENS = {
     };
   },
 
-  // 10. Prescription: photo first, "Tell Bolo instead" second
+  // 10. Tell Bolo what the doctor said (voice first). Photo and sample at the sides.
   rx() {
     const input = h("input", { type: "file", accept: "image/*", capture: "environment", class: "sr-only", onchange: (e) => {
       const f = e.target.files && e.target.files[0];
       if (f) go("reading", { file: f });
     } });
-    const photoBtn = h("label", { class: "btn btn-primary" }, input, h("span", { class: "ico" }, "📷"), h("span", {}, T("rx_take")));
+    const photo = sideButton({ side: "l", tone: "blue", markup: ICON.camera, isIcon: true, label: T("photo"), onClick: () => input.click() });
+    const sample = sideButton({ side: "r", tone: "dark", markup: "℞", isIcon: true, label: T("sample"), onClick: () => go("reading", { file: null }) });
     return {
-      tint: "sky",
+      right: journeyBar(state.plan, stopIndex()),
       content: [
-        illustration("📄", "var(--sky)"),
-        h("h1", { class: "title center" }, T("rx_title")),
-        aiKeySet() ? null : h("span", { class: "pill-note" }, T("ai_off")),
+        headline(T("tell_title")),
+        h("div", { class: "card c-white", style: "margin-bottom:16px" }, art(A.doctorTalkArt())),
+        CAP,
+        aiKeySet() ? null : h("span", { class: "ai-note" }, T("ai_off")),
+        input,
       ],
-      bottom: [
-        photoBtn,
-        button(T("rx_tell"), "🎙", "btn-soft", () => startListening("doctor")),
-        h("button", { class: "link", onclick: () => go("reading", { file: null }) }, T("rx_sample")),
-      ],
+      bottom: [dock({ mic: micButton({ label: T("hold_speak"), onStart: () => startListening("doctor") }), label: T("hold_speak"), left: photo, right: sample })],
       onEnter() { say("rx_spoken"); },
     };
   },
@@ -520,11 +579,11 @@ const SCREENS = {
   reading({ file }) {
     const url = file ? URL.createObjectURL(file) : null;
     return {
-      tint: "sky",
       content: [
-        url ? h("img", { class: "photo-thumb", src: url, alt: "" }) : illustration("📄", "var(--sky)", true),
+        url ? h("img", { class: "photo-thumb", src: url, alt: "" }) : h("div", { class: "card c-white" }, art(A.paperArt())),
         h("div", { class: "spinner", role: "progressbar", "aria-label": T("rx_reading") }),
-        h("h1", { class: "title center" }, T("rx_reading")),
+        headline(T("rx_reading"), null, "center"),
+        CAP,
       ],
       bottom: [],
       async onEnter() {
@@ -540,25 +599,25 @@ const SCREENS = {
   // Read-back of the prescription (safety step)
   rxcheck() {
     const rx = state.rx;
-    const testNames = rx.tests.map((id) => tr(place(id).name));
     const medNames = rx.medicines.map((id) => (P.medicines.find((m) => m.id === id) || { name: id }).name);
+    const row = (iconMarkup, text, right) => h("li", {}, h("span", { class: "l" }, h("span", { html: iconMarkup }), text), right || null);
     const list = h("ul", { class: "med-list" },
-      ...testNames.map((n) => h("li", {}, "🧪 " + n, h("span", { class: "tag ok" }, T("rx_tests")))),
-      ...medNames.map((n) => h("li", {}, "💊 " + n)),
-      rx.fromVoice && state.heard ? h("li", {}, "🗣 “" + state.heard + "”") : null);
+      ...rx.tests.map((id) => row(A.stopIcon(STOP_KIND[id] || "blood"), tr(place(id).name), tag(T("rx_tests"), "cyan"))),
+      ...medNames.map((n) => row(A.stopIcon("med"), n, tag(T("rx_meds"), "peri"))),
+      rx.fromVoice && state.heard ? h("li", {}, "“" + state.heard + "”") : null);
     return {
-      tint: "sky",
       content: [
-        h("h1", { class: "title" }, T("rx_check_title")),
-        rx.demo ? h("span", { class: "badge demo" }, "🧪 " + T("rx_demo")) : null,
+        headline(T("rx_check_title")),
+        rx.demo ? h("div", { class: "tags", style: "margin-bottom:8px" }, tag(T("rx_demo"), "pink")) : null,
         list,
-        medNames.length ? h("p", { class: "sub" }, "⚕️ " + T("check_pharmacist")) : null,
+        CAP,
+        medNames.length ? h("p", { class: "sub" }, T("check_pharmacist")) : null,
       ],
-      bottom: [answerButtons({
+      bottom: answerButtons({
         yesLabel: T("yes"), againLabel: T("say_again"),
         onYes: () => applyRx(),
         onAgain: () => (rx.fromVoice ? go("listening", { ctx: "doctor" }, { replace: true }) : sayRx()),
-      })],
+      }),
       onEnter() { sayRx(); },
     };
 
@@ -574,21 +633,20 @@ const SCREENS = {
     const m = state.meds;
     const counter = pharmacyCounter();
     const notice = activeNotice();
-    const content = [];
-    if (m) {
-      content.push(h("span", { class: "badge ok" }, "✓ " + T("available") + " · " + m.available.length + "/" + m.items.length));
-      content.push(h("h1", { class: "title center" }, T("counter", { n: counter })));
-      content.push(h("ul", { class: "med-list" }, ...m.items.map((it) => h("li", {}, it.name,
-        it.inStock ? h("span", { class: "tag ok" }, T("counter", { n: it.counter })) : h("span", { class: "tag out" }, T("buy_outside"))))));
-    } else {
-      content.push(h("h1", { class: "title center" }, T("counter", { n: counter })));
-      content.push(h("p", { class: "sub center" }, T("pharm_extra")));
-    }
-    if (notice) content.push(h("div", { class: "notice-bar" }, "📢 " + notice.text));
+    const outside = m ? m.items.filter((it) => !it.inStock) : [];
+    const topTags = m
+      ? [tag("✓ " + T("available") + " " + m.available.length + "/" + m.items.length, "cyan"), tag(T("in_stock"))]
+      : [tag("✓ " + T("available"), "cyan"), tag(T("in_stock"))];
     return {
-      tint: "aqua",
-      content: [h("h1", { class: "title" }, T("med_title")), ...content],
-      bottom: [button(T("take_me"), "→", "btn-primary", () => { state.medChecked = true; go("walk", { step: 0 }); })],
+      right: journeyBar(state.plan, stopIndex()),
+      content: [
+        h("div", { class: "card c-peri" }, h("div", { class: "tags" }, ...topTags), art(A.medicineArt())),
+        h("div", { class: "after-card" }, headline(T("collect_at", { place: T("counter", { n: counter }) }))),
+        CAP,
+        outside.length ? h("ul", { class: "med-list", style: "margin-top:12px" }, ...outside.map((it) => h("li", {}, it.name, tag(T("buy_outside"), "out")))) : null,
+        notice ? h("div", { class: "notice-bar" }, "📢 " + notice.text) : null,
+      ],
+      bottom: [button(T("take_me"), "arrow", "dark", () => { state.medChecked = true; go("walk", { step: 0 }); })],
       onEnter() {
         if (m && m.outside.length) say("med_spoken", { a: m.available.length, b: m.outside.map((x) => x.name).join(", "), c: counter });
         else say("med_spoken_all", { c: counter });
@@ -603,14 +661,16 @@ const SCREENS = {
     const room = labelFor(doctorId);
     return {
       tint: "pink",
+      noTop: true,
       content: [
-        illustration("🎉", "var(--pink)"),
-        h("h1", { class: "title center" }, T("all_done")),
-        hadTest ? h("p", { class: "heard" }, "🔔 " + T("report_reminder", { room, time: H.reportTime })) : null,
+        art(A.celebrateArt(), "art home"),
+        headline(T("all_done")),
+        CAP,
+        hadTest ? h("div", { class: "tags", style: "margin-top:12px" }, tag("🔔 " + T("report_reminder", { room, time: H.reportTime }))) : null,
       ],
       bottom: [
-        button(T("send_family"), "👪", "btn-primary", sharePlan),
-        button(T("start_again"), "↺", "btn-soft", () => {
+        button(T("send_family"), "send", "dark", sharePlan),
+        button(T("start_again"), "again", "white", () => {
           Object.assign(state, { dept: null, plan: [], rx: null, meds: null, medChecked: false, fails: 0, heard: "", forcedStop: null, greeted: false });
           go("home", {}, { reset: true });
         }),
@@ -627,22 +687,24 @@ const SCREENS = {
   // 15. Didn't hear / Help: big picture tiles
   tiles({ ctx, noisy }) {
     const grid = h("div", { class: "tiles" });
-    const tile = (icon, label, tint, onClick) => h("button", { class: `tile c-${tint}`, onclick: () => { buzz(); onClick(); } }, h("span", { class: "e", "aria-hidden": "true" }, icon), label);
+    const tones = ["cyan", "blue", "pink", "peri"];
+    const tile = (id, label, n, onClick) => h("button", { class: `tile c-${tones[n % 4]}`, onclick: () => { buzz(); onClick(); } },
+      placeIcon(id), h("span", { class: "foot" }, h("span", {}, label), h("span", { class: "go", html: ICON.arrow })));
+    let n = 0;
     if (ctx === "home") {
       Object.entries(H.places).filter(([, p]) => p.kind === "doctor").forEach(([id, p]) => {
-        grid.append(tile(p.icon, tr(p.name), p.tint, () => { state.heard = ""; startPlan(id); }));
+        grid.append(tile(id, tr(p.name), n++, () => { state.heard = ""; startPlan(id); }));
       });
     } else if (ctx === "doctor") {
-      ["lab", "xray"].forEach((id) => grid.append(tile(place(id).icon, tr(place(id).name), place(id).tint, () => {
+      ["lab", "xray"].forEach((id) => grid.append(tile(id, tr(place(id).name), n++, () => {
         state.rx = { demo: false, fromVoice: false, tests: [id], medicines: [] }; applyRx();
       })));
-      grid.append(tile("💊", tr(place("pharmacy").name), "aqua", () => { state.rx = { demo: false, tests: [], medicines: [] }; applyRx(); }));
+      grid.append(tile("pharmacy", tr(place("pharmacy").name), n++, () => { state.rx = { demo: false, tests: [], medicines: [] }; applyRx(); }));
     } else {
       // Journey: jump to any stop that is not done yet.
       state.plan.forEach((s) => {
         if (s.status === "done") return;
-        const p = place(s.id);
-        grid.append(tile(p.icon, tr(p.name), p.tint, () => {
+        grid.append(tile(s.id, tr(place(s.id).short || place(s.id).name), n++, () => {
           state.forcedStop = s.id;
           if (s.id === "pharmacy") state.medChecked = true;
           go("walk", { step: 0 });
@@ -650,10 +712,11 @@ const SCREENS = {
       });
     }
     return {
-      tint: "yellow",
+      tint: "pink",
       content: [
-        illustration(noisy ? "👂" : "👆", "var(--yellow)", "xs"),
-        h("h1", { class: "instruction center" }, noisy ? T("too_noisy") : T("tap_instead")),
+        noisy ? art(A.earArt(), "ear") : null,
+        noisy ? headline(T("too_noisy")) : headline(T("tap_instead")),
+        CAP,
         grid,
       ],
       bottom: [],
@@ -663,19 +726,14 @@ const SCREENS = {
 
   // 16. Not sure: "Which one?"
   which({ options }) {
-    const grid = h("div", { class: "tiles" });
-    options.forEach((id) => {
-      const p = place(id);
-      grid.append(h("button", { class: `tile c-${p.tint}`, style: "min-height:200px", onclick: () => { buzz(); startPlan(id); } },
-        h("span", { class: "e", "aria-hidden": "true", style: "font-size:64px" }, p.icon), tr(p.name)));
+    const grid = h("div", { class: "tiles big" });
+    options.forEach((id, n) => {
+      grid.append(h("button", { class: `tile c-${n % 2 ? "pink" : "cyan"}`, onclick: () => { buzz(); startPlan(id); } },
+        art(deptArt(id)), h("span", { class: "foot" }, h("span", {}, tr(place(id).name)), h("span", { class: "go", html: ICON.arrow }))));
     });
     return {
-      content: [
-        h("h1", { class: "title center" }, T("which_one")),
-        state.heard ? h("p", { class: "heard" }, "“" + state.heard + "”") : null,
-        grid,
-      ],
-      bottom: [button(T("say_again"), "↻", "btn-again", () => go("listening", { ctx: "home" }, { replace: true }))],
+      content: [headline(T("which_one")), CAP, grid],
+      bottom: [],
       onEnter() { say("which_spoken", { a: place(options[0]).name, b: place(options[1]).name }); },
     };
   },
@@ -687,21 +745,19 @@ const SCREENS = {
       list.innerHTML = "";
       if (!state.notices.length) list.append(h("li", {}, T("staff_empty")));
       state.notices.forEach((n) => list.append(h("li", {}, "📢 " + n.text,
-        h("button", { onclick: () => { state.notices = removeNotice(n.at); draw(); } }, "✕"))));
+        h("button", { "aria-label": "Remove", html: ICON.close, onclick: () => { state.notices = removeNotice(n.at); draw(); } }))));
     };
     draw();
     return {
       content: [
-        h("h1", { class: "title" }, T("staff_title")),
-        h("p", { class: "sub" }, T("staff_hint")),
+        headline(T("staff_title")),
+        CAP,
         list,
-      ],
-      bottom: [
-        h("div", { class: "mic-wrap" }, micButton({ label: T("staff_hint"), small: true, onStart: () => startListening("staff") })),
-        button("Pharmacy counter 2 closed, use counter 4", "📢", "btn-soft", () => {
+        button("Pharmacy counter 2 closed, use counter 4", "check", "white", () => {
           state.notices = addNotice("Pharmacy counter 2 closed, use counter 4"); draw(); toast(root, "✓");
         }),
       ],
+      bottom: [dock({ mic: micButton({ label: T("staff_hint"), onStart: () => startListening("staff") }), label: T("staff_hint") })],
       onEnter() { setCaption(cap, T("staff_hint")); },
     };
   },

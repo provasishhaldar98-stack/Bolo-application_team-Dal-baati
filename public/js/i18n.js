@@ -3,12 +3,12 @@
 
 let STRINGS = {};
 export const LANGS = [
-  { code: "hi", speech: "hi-IN", tint: "t-pink" },
-  { code: "en", speech: "en-IN", tint: "t-sky" },
-  { code: "bn", speech: "bn-IN", tint: "t-yellow" },
-  { code: "ta", speech: "ta-IN", tint: "t-lavender" },
-  { code: "te", speech: "te-IN", tint: "t-aqua" },
-  { code: "mr", speech: "mr-IN", tint: "t-royal" },
+  { code: "hi", speech: "hi-IN", tint: "t-cyan" },
+  { code: "bn", speech: "bn-IN", tint: "t-pink" },
+  { code: "ta", speech: "ta-IN", tint: "t-peri" },
+  { code: "te", speech: "te-IN", tint: "t-blue" },
+  { code: "mr", speech: "mr-IN", tint: "t-pink" },
+  { code: "en", speech: "en-IN", tint: "t-white" },
 ];
 
 export async function loadStrings() {
@@ -17,7 +17,7 @@ export async function loadStrings() {
 }
 
 export function speechCode(lang) {
-  return (LANGS.find((l) => l.code === lang) || LANGS[1]).speech;
+  return (LANGS.find((l) => l.code === lang) || LANGS[LANGS.length - 1]).speech;
 }
 
 // Pick the right language from a {en, hi, ...} object.

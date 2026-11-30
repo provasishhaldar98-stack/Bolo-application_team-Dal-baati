@@ -26,16 +26,22 @@ First-time patients and the family member holding the phone. Elderly people. Peo
 3. **Bolo reads it back.** "Heart doctor?" Tap Yes, or say it again.
 4. **You get a plan.** Registration, then Heart doctor (Room 14), then Medicines.
 5. **Walk, one spoken step at a time.** "Go to the lift, turn right." Tap *I see it* for the next step.
-6. **After the doctor, take a photo of the prescription.** You can also just tell Bolo what the doctor said. Bolo reads the medicine names back and asks you to check them with the pharmacist.
+6. **After the doctor, tell Bolo what the doctor said.** Hold the mic and speak, or tap *Photo* to snap the prescription (or *Sample* to try a demo one). Bolo reads the medicine names back and asks you to check them with the pharmacist.
 7. **The plan updates.** The blood test at Counter 3 is added (report at 2 PM).
 8. **Medicine check.** See what is in stock and at which counter, and what you must buy outside.
 9. **All done.** A reminder to bring the report back, and *Send plan to family*.
 
-**Wheelchair-friendly routes.** Turn on ♿ *Wheelchair* on the home screen, or tap ♿ on any walking step. Every route then uses ramps and lifts, never stairs or steps, and shows a *Step-free route* badge.
+**Wheelchair-friendly routes.** Tap the *Wheelchair* button on the home screen, or the wheelchair button on any walking step. Every route then uses ramps and lifts, never stairs or steps, and shows a *Step-free route* badge.
 
 **When voice fails.** If Bolo can't hear you twice, it shows big picture tiles you can tap. If two places sound alike, it asks *"Which one?"* with two big cards.
 
 **Staff notices.** Open `http://localhost:8080/#staff` in a second tab and add *"Pharmacy counter 2 closed, use counter 4"*. The patient tab moves the medicines to counter 4 right away.
+
+**Change language.** Long-press the *You are at* hospital card on the home screen.
+
+## Design
+
+The look follows our Figma file ([Bolo screens · restyled](https://www.figma.com/design/qHDTG6pj7KWTjzltjeTAiL/Bolo-Application_Scaler-Hackathon)): soft lavender background, flat illustrations drawn as inline SVG (`public/js/art.js`), pill buttons with a round icon, a big pink mic on a lavender arc, and every spoken line shown as a caption next to the Bolo mascot.
 
 ## How to run it (judges)
 
