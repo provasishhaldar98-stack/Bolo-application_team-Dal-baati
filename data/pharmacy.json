@@ -1,0 +1,20 @@
+{
+  "_note": "Mock hospital pharmacy stock. Staff notices can move a closed counter to another one.",
+  "counters": [2, 4],
+  "medicines": [
+    { "id": "atorvastatin", "name": "Atorvastatin 10 mg", "aliases": ["atorva", "atorvastatin"], "inStock": true, "counter": 4 },
+    { "id": "aspirin", "name": "Aspirin 75 mg", "aliases": ["aspirin", "ecosprin"], "inStock": true, "counter": 4 },
+    { "id": "metoprolol", "name": "Metoprolol 25 mg", "aliases": ["metoprolol", "metolar"], "inStock": true, "counter": 2 },
+    { "id": "clopidogrel", "name": "Clopidogrel 75 mg", "aliases": ["clopidogrel", "clopilet"], "inStock": false, "counter": null },
+    { "id": "paracetamol", "name": "Paracetamol 500 mg", "aliases": ["paracetamol", "crocin", "dolo"], "inStock": true, "counter": 4 },
+    { "id": "pantoprazole", "name": "Pantoprazole 40 mg", "aliases": ["pantoprazole", "pan 40"], "inStock": true, "counter": 2 },
+    { "id": "cetirizine", "name": "Cetirizine 10 mg", "aliases": ["cetirizine", "cetzine"], "inStock": true, "counter": 4 },
+    { "id": "calcium", "name": "Calcium + Vitamin D3", "aliases": ["calcium", "shelcal"], "inStock": false, "counter": null }
+  ],
+  "demoPrescriptions": {
+    "cardiology": { "tests": ["lab"], "medicines": ["atorvastatin", "aspirin", "metoprolol", "clopidogrel"] },
+    "orthopaedics": { "tests": ["xray"], "medicines": ["paracetamol", "calcium", "pantoprazole"] },
+    "dermatology": { "tests": [], "medicines": ["cetirizine", "paracetamol"] },
+    "default": { "tests": ["lab"], "medicines": ["paracetamol", "pantoprazole", "calcium"] }
+  }
+}
