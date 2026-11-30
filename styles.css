@@ -46,16 +46,12 @@ svg { display: block; }
   box-shadow: 0 0 0 12px #16171f, 0 0 0 14px #3b3d48;
   overflow: hidden;
 }
-.statusbar {
-  position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 20;
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 0 34px 0 50px; font-weight: 600; font-size: 17px; pointer-events: none;
-}
-.island {
-  position: absolute; top: 11px; left: 50%; transform: translateX(-50%);
-  width: 126px; height: 37px; border-radius: 19px; background: #000;
-}
-.status-icons { letter-spacing: 2px; font-size: 13px; }
+/* iOS status bar, exactly as the Figma component "iOS/Status bar" (393×54) */
+.statusbar { position: absolute; top: 0; left: 0; width: 393px; height: 54px; z-index: 20; pointer-events: none; }
+.statusbar .time { position: absolute; left: 50px; top: 18px; font-family: "Inter", system-ui, sans-serif; font-weight: 600; font-size: 17px; line-height: normal; color: #1e1b4b; }
+.island { position: absolute; top: 11px; left: 133.5px; width: 126px; height: 37px; border-radius: 18.5px; background: #000; }
+.status-icons { position: absolute; left: 293px; top: 22px; width: 70px; height: 13px; }
+.dock .side .disc img { width: 64px; height: 64px; display: block; }
 .home-ind { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: var(--ink); z-index: 20; pointer-events: none; }
 
 @media (max-width: 500px) {
@@ -330,3 +326,26 @@ svg { display: block; }
   .h36, .h34 { font-size: 30px; } .h32, .h30 { font-size: 28px; }
   .dock { height: 250px; }
 }
+
+/* ---------- 10 · prescription photo ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); opacity: 0; }
+.card.upload { cursor: pointer; align-items: center; padding: 12px 14px 14px; font: inherit; color: var(--ink); width: 100%; }
+.card.upload::after { content: ""; position: absolute; inset: 7px; border: 1.5px dashed var(--peri); border-radius: 26px; pointer-events: none; }
+.card.upload:active { transform: scale(0.98); }
+.art.a110 { height: 110px; }
+.upload-pill {
+  display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 20px 0 6px; border-radius: 24px;
+  background: var(--cyan); color: var(--white); font-size: 17px; font-weight: 500; position: relative; z-index: 1;
+}
+.upload-pill .ico { width: 36px; height: 36px; border-radius: 50%; background: var(--white); color: var(--cyan); display: grid; place-items: center; }
+.upload-pill .ico svg { width: 20px; height: 20px; }
+.rx-photo { align-items: center; justify-content: center; height: 260px; position: relative; overflow: hidden; }
+.rx-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 20px; opacity: 0.55; }
+.spinner { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 6px solid var(--peri); border-top-color: var(--ink); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.rx-list { display: flex; flex-direction: column; gap: 6px; }
+.rx-row { display: flex; align-items: center; gap: 12px; background: var(--white); border: 1px solid var(--line); border-radius: 22px; padding: 3px 8px 3px 4px; }
+.rx-row .plan-ic, .rx-row .plan-ic .stop-ic, .rx-row .plan-ic svg { width: 36px; height: 36px; }
+.rx-row .tag { padding: 4px 12px; }
+.rxcheck .caption .bubble { font-size: 15px; line-height: 1.35; padding: 8px 14px; }
+.rx-name { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; line-height: 1.2; }

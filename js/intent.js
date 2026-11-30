@@ -63,6 +63,9 @@ export function matchDepartment(alternatives, intents) {
   const lowConfidence = conf > 0 && conf < 0.5 && altsDisagree;
 
   if (strong && clearWinner && !lowConfidence) return { status: "ok", dept: best[0], heard };
+  // "I need to see a doctor" with no body part or illness named: start with the General doctor (OPD).
+  // The read-back screen still asks "General doctor?" before anything happens.
+  if (!second && best[0] === "medicine") return { status: "ok", dept: "medicine", heard };
   if (second) return { status: "unsure", options: [best[0], second[0]], heard };
   if (best[1] >= 1) return { status: "unsure", options: [best[0], best[0] === "medicine" ? "orthopaedics" : "medicine"], heard };
   return { status: "none", heard };
